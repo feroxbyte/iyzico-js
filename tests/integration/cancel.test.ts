@@ -88,3 +88,29 @@ describe('cancel.create', () => {
 		}
 	})
 })
+
+// Ported from iyzipay-dotnet @ 1e32b0d, Iyzipay.Tests/Functional/CancelTest.cs (Should_Cancel_Fraudulent_PaymentAsync)
+describe('cancel.create — fraud reason', () => {
+	it('should cancel a payment reported as fraud, with reason and description', async () => {
+		const paymentRes = await sandbox.payment.create(buildPaymentRequest())
+		expect(paymentRes.status).toBe('success')
+		if (paymentRes.status !== 'success') return
+
+		const cancelRes = await sandbox.cancel.create({
+			locale: 'tr',
+			paymentId: paymentRes.paymentId,
+			ip: '85.34.78.112',
+			reason: 'fraud',
+			description: 'stolen card request with 11000 try payment for default sample',
+		})
+
+		expect(cancelRes.status).toBe('success')
+		if (cancelRes.status === 'success') {
+			expect(cancelRes.locale).toBe('tr')
+			expect(cancelRes.paymentId).toBe(paymentRes.paymentId)
+			expect(cancelRes.price).toBe(1.1)
+			expect(cancelRes.currency).toBe('TRY')
+			expect(cancelRes.systemTime).toBeGreaterThan(0)
+		}
+	})
+})

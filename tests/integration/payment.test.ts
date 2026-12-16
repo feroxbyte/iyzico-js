@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Iyzipay } from '../../src/client.js'
 import { verifyFormInitSignature, verifyPaymentSignature, verifyThreeDSInitSignature } from '../../src/lib/signature.js'
 import {
+	buildCardCreateRequest,
 	buildCheckoutFormRequest,
 	buildPaymentCard,
 	buildPaymentRequest,
@@ -131,6 +132,29 @@ describe('payment.threeds.initialize', () => {
 	})
 })
 
+describe('payment.threeds.createV2', () => {
+	// Completing 3DS needs the bank's browser step, so we can't reach `success` here.
+	// What we can prove: iyzico accepts our signature for `/payment/v2/3dsecure/auth`.
+	// A wrongly signed path fails with errorCode 11 ("Geçersiz istek") before any business check.
+	it('is authenticated by iyzico (regression: signed path must be the full pathname)', async () => {
+		const init = await sandbox.payment.threeds.initialize(buildThreeDSRequest())
+		expect(init.status).toBe('success')
+		if (init.status !== 'success') return
+
+		const res = await sandbox.payment.threeds.createV2({
+			paymentId: init.paymentId,
+			paidPrice: '1.2',
+			basketId: 'B67832',
+			currency: 'TRY',
+		})
+
+		expect(res.status).toBe('failure')
+		if (res.status === 'failure') {
+			expect(res.errorCode).not.toBe('11')
+		}
+	})
+})
+
 // ═══════════════════════════════════════════════════════════════
 //  Checkout Form Initialize
 // ═══════════════════════════════════════════════════════════════
@@ -163,6 +187,55 @@ describe('payment.payWithIyzico.initialize', () => {
 			expect(res.tokenExpireTime).toBeGreaterThan(0)
 			expect(res.payWithIyzicoPageUrl).toBeTruthy()
 			expect(await verifyFormInitSignature(SANDBOX_OPTIONS.secretKey, res)).toBe(true)
+		}
+	})
+})
+
+// Ported from iyzipay-dotnet @ 1e32b0d, Iyzipay.Tests/Functional/PaymentTest.cs (Should_Create_Payment_With_Registered_CardAsync)
+describe('payment.create — registered card', () => {
+	it('should pay with a stored cardUserKey + cardToken instead of raw card details', async () => {
+		const card = await sandbox.cardStorage.create(buildCardCreateRequest({ externalId: randomId() }))
+		expect(card.status).toBe('success')
+		if (card.status !== 'success') return
+
+		const res = await sandbox.payment.create(
+			buildPaymentRequest({
+				conversationId: '123456789',
+				paymentCard: { cardUserKey: card.cardUserKey, cardToken: card.cardToken },
+			}),
+		)
+
+		expect(res.status).toBe('success')
+		if (res.status === 'success') {
+			expect(res.locale).toBe('tr')
+			expect(res.conversationId).toBe('123456789')
+			expect(res.paymentId).toBeTruthy()
+			expect(res.basketId).toBeTruthy()
+			expect(res.price).toBe(1)
+			expect(res.paidPrice).toBe(1.1)
+			expect(res.installment).toBe(1)
+			expect(res.systemTime).toBeGreaterThan(0)
+			expect(await verifyPaymentSignature(SANDBOX_OPTIONS.secretKey, res)).toBe(true)
+		}
+
+		await sandbox.cardStorage.delete({ cardUserKey: card.cardUserKey, cardToken: card.cardToken })
+	})
+})
+
+// Ported from iyzipay-dotnet @ 1e32b0d, Iyzipay.Tests/Functional/CheckoutFormTest.cs (Should_Retrieve_Checkout_Form_ResultAsync)
+describe('payment.checkoutForm.retrieve', () => {
+	it('should return a failure with an error message for a form that was never paid', async () => {
+		const init = await sandbox.payment.checkoutForm.initialize(buildCheckoutFormRequest())
+		expect(init.status).toBe('success')
+		if (init.status !== 'success') return
+
+		const res = await sandbox.payment.checkoutForm.retrieve({ locale: 'tr', token: init.token })
+
+		expect(res.status).toBe('failure')
+		if (res.status === 'failure') {
+			expect(res.errorCode).toBeTruthy()
+			expect(res.errorMessage).toBeTruthy()
+			expect(res.systemTime).toBeGreaterThan(0)
 		}
 	})
 })

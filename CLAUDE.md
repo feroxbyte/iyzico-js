@@ -54,7 +54,7 @@ src/
 
 `Iyzipay` → `PaymentNamespace` (or other resource) → `HttpClient.post()` → generates HMAC-SHA256 auth header via `generateAuthHeader()` → calls `fetch` → returns parsed JSON response.
 
-The `HttpClient` signs every request with `IYZWSv2` authorization. `extractUriPath()` in `core/http.ts` extracts the path for signing — it looks for `/v2` first, then falls back to path after `.com` (mirrors C#'s `FindUriPath()`).
+The `HttpClient` signs every request with `IYZWSv2` authorization. `extractUriPath()` in `core/http.ts` signs the full request pathname without the query string (same as C#'s `FindUriPath()` and iyzipay-node). Never search for `/v2` inside the URL: `/payment/v2/3dsecure/auth` must be signed in full, or iyzico rejects it with error 11.
 
 ## Code Style
 

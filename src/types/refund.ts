@@ -1,5 +1,5 @@
 import type { BaseRequest } from './common/api.js'
-import type { Currency } from './common/enum.js'
+import type { Currency, RefundReason } from './common/enum.js'
 
 // ─── Request types ───────────────────────────────────────────────
 
@@ -13,6 +13,10 @@ export interface RefundCreateRequest extends BaseRequest {
 	ip?: string
 	/** Payment currency */
 	currency?: Currency
+	/** Why the item is refunded */
+	reason?: RefundReason
+	/** Free-text explanation, e.g. details of a fraud report */
+	description?: string
 }
 
 /** Request to refund by paymentId (amount-based, V2) — no item breakdown required */

@@ -293,6 +293,53 @@ describe('subscription queries', () => {
 })
 
 // ═══════════════════════════════════════════════════════════════
+//  Customer — ported from iyzipay-dotnet @ 1e32b0d,
+//  Iyzipay.Tests/Functional/SubscriptionTest.cs
+//  (Should_Retrieve_Customer, Should_Update_Customer, Should_RetrieveAll_Customer)
+// ═══════════════════════════════════════════════════════════════
+
+describe('subscription.customer', () => {
+	it('should retrieve the customer created by subscription.initialize', async () => {
+		if (!customerReferenceCode) return
+
+		const res = await sandbox.subscription.customer.retrieve(customerReferenceCode)
+
+		expect(res.status).toBe('success')
+		if (res.status === 'success') {
+			expect(res.data.referenceCode).toBe(customerReferenceCode)
+			expect(res.data.name).toBe('John')
+			expect(res.data.surname).toBe('Doe')
+			expect(res.data.email).toMatch(/^sub\d+@email\.com$/)
+			expect(res.data.createdDate).toBeGreaterThan(0)
+		}
+	})
+
+	it('should update the customer name and keep the reference code', async () => {
+		if (!customerReferenceCode) return
+
+		const res = await sandbox.subscription.customer.update(customerReferenceCode, { name: 'Jane' })
+
+		expect(res.status).toBe('success')
+		if (res.status === 'success') {
+			expect(res.data.referenceCode).toBe(customerReferenceCode)
+			expect(res.data.name).toBe('Jane')
+			expect(res.data.surname).toBe('Doe')
+		}
+	})
+
+	it('should list customers with pagination', async () => {
+		const res = await sandbox.subscription.customer.list({ page: 1, count: 10 })
+
+		expect(res.status).toBe('success')
+		if (res.status === 'success') {
+			expect(res.data.totalCount).toBeGreaterThan(0)
+			expect(res.data.items.length).toBeGreaterThan(0)
+			expect(res.data.items.length).toBeLessThanOrEqual(10)
+		}
+	})
+})
+
+// ═══════════════════════════════════════════════════════════════
 //  Card Update (Checkout Form)
 //  NOTE: Must run while the customer still has an ACTIVE sub.
 // ═══════════════════════════════════════════════════════════════

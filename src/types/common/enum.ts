@@ -29,3 +29,6 @@ export type CardAssociation = 'VISA' | 'MASTER_CARD' | 'AMERICAN_EXPRESS' | 'TRO
 
 /** Card family/program name returned in payment and BIN check responses */
 export type CardFamily = 'Bonus' | 'Axess' | 'World' | 'Maximum' | 'Paraf' | 'CardFinans' | (string & {})
+
+/** Reason sent with a cancel or refund (lowercase on the wire, as in the official SDKs) */
+export type RefundReason = 'double_payment' | 'buyer_request' | 'fraud' | 'other'

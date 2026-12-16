@@ -95,19 +95,14 @@ export class HttpClient {
 }
 
 /**
- * Extracts the URI path used for HMAC signing.
- * Looks for `/v2` first (V2 endpoints sign from `/v2` onward),
- * then falls back to the full pathname.
+ * Extracts the URI path used for HMAC signing: the request pathname, without the query string.
+ *
+ * This matches what iyzico verifies (and what iyzipay-node signs). Searching for `/v2`
+ * anywhere in the URL is wrong: for `/payment/v2/3dsecure/auth` it would sign
+ * `/v2/3dsecure/auth`, which iyzico rejects with error 11.
  */
 function extractUriPath(url: string): string {
-	const v2Index = url.indexOf('/v2')
-	if (v2Index !== -1) {
-		const queryIndex = url.indexOf('?', v2Index)
-		return queryIndex === -1 ? url.slice(v2Index) : url.slice(v2Index, queryIndex)
-	}
-
-	const parsed = new URL(url)
-	return parsed.pathname
+	return new URL(url).pathname
 }
 
 function isTimeoutError(error: unknown): boolean {

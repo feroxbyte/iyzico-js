@@ -135,3 +135,34 @@ describe('refund.createAmountBased', () => {
 		}
 	})
 })
+
+// Ported from iyzipay-dotnet @ 1e32b0d, Iyzipay.Tests/Functional/RefundTest.cs (Should_Refund_Fraudulent_PaymentAsync)
+describe('refund.create — fraud reason', () => {
+	it('should partially refund an item reported as fraud, with reason and description', async () => {
+		const paymentRes = await sandbox.payment.create(buildPaymentRequest())
+		expect(paymentRes.status).toBe('success')
+		if (paymentRes.status !== 'success') return
+
+		const firstItem = paymentRes.itemTransactions[0]!
+		const refundRes = await sandbox.refund.create({
+			locale: 'tr',
+			conversationId: '123456789',
+			paymentTransactionId: firstItem.paymentTransactionId,
+			price: '0.2',
+			currency: 'TRY',
+			ip: '85.34.78.112',
+			reason: 'fraud',
+			description: 'stolen card request with 11000 try payment for default sample',
+		})
+
+		expect(refundRes.status).toBe('success')
+		if (refundRes.status === 'success') {
+			expect(refundRes.locale).toBe('tr')
+			expect(refundRes.conversationId).toBe('123456789')
+			expect(refundRes.paymentId).toBe(paymentRes.paymentId)
+			expect(refundRes.paymentTransactionId).toBe(firstItem.paymentTransactionId)
+			expect(refundRes.price).toBe(0.2)
+			expect(refundRes.systemTime).toBeGreaterThan(0)
+		}
+	})
+})
