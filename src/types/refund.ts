@@ -1,3 +1,4 @@
+import type { Amount } from '../lib/money.js'
 import type { BaseRequest } from './common/api.js'
 import type { Currency, RefundReason } from './common/enum.js'
 
@@ -8,7 +9,7 @@ export interface RefundCreateRequest extends BaseRequest {
 	/** Payment transaction ID (basket item) to refund */
 	paymentTransactionId: string
 	/** Amount to refund — must not exceed the item price */
-	price: string
+	price: Amount
 	/** IP address the request is sent from */
 	ip?: string
 	/** Payment currency */
@@ -24,7 +25,7 @@ export interface RefundAmountBasedCreateRequest extends BaseRequest {
 	/** Payment ID to refund */
 	paymentId: string
 	/** Amount to refund — must not exceed the payment total */
-	price: string
+	price: Amount
 	/** IP address the request is sent from */
 	ip?: string
 	/** Payment currency */

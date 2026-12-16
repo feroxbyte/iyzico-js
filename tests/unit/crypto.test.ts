@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { hmacSha256Hex, timingSafeEqual } from '../../src/lib/crypto.js'
 
 // ═══════════════════════════════════════════════════════════════
@@ -67,5 +67,62 @@ describe('timingSafeEqual', () => {
 		const sig = '017508921a29ee5601bcd1fbe83efd2e2be43af02eceff30cf2e91a539aab355'
 		expect(timingSafeEqual(sig, sig)).toBe(true)
 		expect(timingSafeEqual(sig, `${sig.slice(0, -1)}6`)).toBe(false)
+	})
+})
+
+// ═══════════════════════════════════════════════════════════════
+//  hmacSha256Hex — key cache
+//  Each test uses its own secret: the cache lives for the whole module.
+// ═══════════════════════════════════════════════════════════════
+
+describe('hmacSha256Hex — key cache', () => {
+	afterEach(() => {
+		vi.restoreAllMocks()
+	})
+
+	it('should import the key once for repeated calls with the same secret', async () => {
+		const importKey = vi.spyOn(crypto.subtle, 'importKey')
+
+		const first = await hmacSha256Hex('cache-secret-repeat', 'a')
+		await hmacSha256Hex('cache-secret-repeat', 'b')
+		await hmacSha256Hex('cache-secret-repeat', 'a')
+
+		expect(importKey).toHaveBeenCalledTimes(1)
+		expect(await hmacSha256Hex('cache-secret-repeat', 'a')).toBe(first)
+	})
+
+	it('should share one import between concurrent first calls', async () => {
+		const importKey = vi.spyOn(crypto.subtle, 'importKey')
+
+		await Promise.all([1, 2, 3].map((n) => hmacSha256Hex('cache-secret-concurrent', String(n))))
+
+		expect(importKey).toHaveBeenCalledTimes(1)
+	})
+
+	it('should keep secrets apart', async () => {
+		const a = await hmacSha256Hex('cache-secret-a', 'message')
+		const b = await hmacSha256Hex('cache-secret-b', 'message')
+
+		expect(a).not.toBe(b)
+	})
+
+	it('should retry the import after a failed one', async () => {
+		const importKey = vi.spyOn(crypto.subtle, 'importKey').mockRejectedValueOnce(new Error('import failed'))
+
+		await expect(hmacSha256Hex('cache-secret-retry', 'm')).rejects.toThrow('import failed')
+		await expect(hmacSha256Hex('cache-secret-retry', 'm')).resolves.toMatch(/^[0-9a-f]{64}$/)
+
+		expect(importKey).toHaveBeenCalledTimes(2)
+	})
+
+	it('should evict the oldest key after 16 secrets', async () => {
+		await hmacSha256Hex('cache-secret-evict-0', 'm')
+		for (let i = 1; i <= 16; i++) await hmacSha256Hex(`cache-secret-evict-${i}`, 'm')
+		const importKey = vi.spyOn(crypto.subtle, 'importKey')
+
+		await hmacSha256Hex('cache-secret-evict-16', 'm')
+		expect(importKey).not.toHaveBeenCalled()
+		await hmacSha256Hex('cache-secret-evict-0', 'm')
+		expect(importKey).toHaveBeenCalledTimes(1)
 	})
 })

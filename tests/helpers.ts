@@ -1,4 +1,5 @@
 import type { CardCreateNewUserRequest, CardStorageCard } from '../src/types/card-storage.js'
+import type { BasketItem } from '../src/types/common/sub-objects.js'
 import type { IyzilinkCreateRequest } from '../src/types/iyzilink.js'
 import type { SubmerchantLimitedCompany, SubmerchantPersonal } from '../src/types/marketplace.js'
 import type {
@@ -56,7 +57,7 @@ export function buildPaymentCard() {
 	}
 }
 
-export function buildBasketItems() {
+export function buildBasketItems(): BasketItem[] {
 	return [
 		{ id: 'BI101', name: 'Binocular', category1: 'Collectibles', itemType: 'PHYSICAL' as const, price: '0.3' },
 		{ id: 'BI102', name: 'Game code', category1: 'Game', itemType: 'VIRTUAL' as const, price: '0.5' },
@@ -175,7 +176,7 @@ export function buildLimitedCompanySubMerchantRequest(
 	}
 }
 
-export function buildMarketplaceBasketItems(subMerchantKey: string) {
+export function buildMarketplaceBasketItems(subMerchantKey: string): BasketItem[] {
 	return [
 		{
 			id: 'BI101',

@@ -1,0 +1,34 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "vitest"],
+	"categories": {
+		"correctness": "error",
+		"suspicious": "error"
+	},
+	"rules": {
+		"no-console": "error",
+		"typescript/no-explicit-any": "error",
+		"typescript/no-non-null-assertion": "off",
+		"vitest/valid-title": [
+			"error",
+			{
+				"ignoreTypeOfDescribeName": true
+			}
+		],
+		"vitest/expect-expect": [
+			"error",
+			{
+				"assertFunctionNames": ["expect", "fc.assert", "expectRejected", "expectSent", "expectApiError"]
+			}
+		]
+	},
+	"overrides": [
+		{
+			"files": ["examples/**"],
+			"rules": {
+				"no-console": "off"
+			}
+		}
+	],
+	"ignorePatterns": ["dist/**", "coverage/**"]
+}

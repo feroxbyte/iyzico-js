@@ -4,7 +4,7 @@ Thanks for your interest in contributing! This guide covers everything you need 
 
 ## Prerequisites
 
-- **Node.js 20+** (uses `fetch` and Web Crypto natively)
+- **Node.js 22.12+** to develop (Vitest 5's minimum); the package itself runs on Node.js 22+
 - **[pnpm](https://pnpm.io/)** — package manager
 
 ## Setup
@@ -38,7 +38,7 @@ src/
 
 - Types are **interfaces**, not classes — zero runtime overhead.
 - Resources take `HttpClient` in the constructor and expose async methods.
-- API errors are **returned, not thrown** — check `result.status === 'success'` vs `'failure'`.
+- Methods resolve only on `status: 'success'`; `HttpClient` throws `IyzipayApiError` for anything else. V2 methods unwrap `data` and return the payload.
 - All crypto uses **Web Crypto API** (`crypto.subtle`) — never `node:crypto`.
 - Namespaces can be nested: `iyzipay.payment.threeds.initialize(req)`.
 
@@ -46,8 +46,9 @@ src/
 
 ```bash
 pnpm check          # Type-check (src + test tsconfigs)
-pnpm lint            # Lint with Biome
-pnpm lint:fix        # Auto-fix lint issues
+pnpm lint            # Lint (oxlint) + format check (oxfmt)
+pnpm lint:fix        # Auto-fix lint issues and format
+pnpm format          # Format only (oxfmt)
 pnpm test            # Run unit tests (vitest)
 pnpm test:watch      # Unit tests in watch mode
 pnpm build           # Build ESM output (tsdown)
@@ -74,6 +75,17 @@ pnpm test:integration
 ```
 
 Sandbox credentials are in `tests/helpers.ts`. These are iyzico's public sandbox keys — no secrets to configure.
+
+### Browser Tests
+
+The 3DS and checkout form flows finish on pages iyzico hosts: the mock bank page asks for an SMS code, and the hosted form takes the card. `tests/e2e/` drives those pages with Playwright in headless Chromium:
+
+```bash
+pnpm exec playwright install chromium   # once
+pnpm test:e2e
+```
+
+PR CI doesn't run them. A weekly workflow runs the sandbox and browser tests every Monday.
 
 ## Adding a New Resource
 
@@ -145,7 +157,7 @@ Create `tests/unit/<domain>.test.ts`. Unit tests mock `fetch` via `createMockCli
 
 ```ts
 import { describe, expect, it } from 'vitest'
-import { createMockClient, mockSuccessResponse, mockErrorResponse } from '../test-utils.js'
+import { createMockClient, expectApiError, mockErrorResponse, mockSuccessResponse } from '../test-utils.js'
 
 function mockExampleResponse(overrides?: Record<string, unknown>) {
   return mockSuccessResponse({
@@ -170,19 +182,16 @@ describe('example.create', () => {
     const { client } = createMockClient(mockExampleResponse())
     const res = await client.example.create({ someId: '12345' })
 
-    expect(res.status).toBe('success')
-    if (res.status === 'success') {
-      expect(res.price).toBe(1.1)
-    }
+    expect(res.price).toBe(1.1)
   })
 
-  it('should return error response on failure', async () => {
+  it('should throw IyzipayApiError on failure', async () => {
     const { client } = createMockClient(
       mockErrorResponse({ errorCode: '10000', errorMessage: 'General error' }),
     )
-    const res = await client.example.create({ someId: 'bad' })
+    const error = await expectApiError(client.example.create({ someId: 'bad' }))
 
-    expect(res.status).toBe('failure')
+    expect(error.errorCode).toBe('10000')
   })
 })
 ```
@@ -202,6 +211,7 @@ If the endpoint is available in iyzico's sandbox, add `tests/integration/<domain
 | `mockDataResponse(data)`    | V2 data-wrapped shape (`status`, `data: { … }`)         |
 | `mockPaginatedResponse(items)` | V2 paginated shape (adds `totalCount`, `currentPage`)  |
 | `mockErrorResponse()`       | Failure shape with `errorCode` and `errorMessage`        |
+| `expectApiError(call)`      | Asserts `call` rejects with `IyzipayApiError` and returns the error |
 
 ### Integration helpers (`tests/helpers.ts`)
 
@@ -209,26 +219,27 @@ Pre-built request factories: `buildPaymentRequest()`, `buildBuyer()`, `buildAddr
 
 ## Code Style
 
-This project uses **[Biome](https://biomejs.dev/)** for formatting and linting. Run `pnpm lint:fix` to auto-format. Key rules:
+This project uses **[oxlint](https://oxc.rs/docs/guide/usage/linter)** for linting and **[oxfmt](https://oxc.rs/docs/guide/usage/formatter)** for formatting (configs: `.oxlintrc.json`, `.oxfmtrc.json`). Run `pnpm lint:fix` to fix and format. Key rules:
 
 - **Tabs** for indentation, **120** character line width
 - **Single quotes**, ASI (no semicolons unless required)
 - **ESM imports** with `.js` extensions (even for `.ts` files)
 - **`import type`** for type-only imports (`verbatimModuleSyntax` is enabled)
-- **No `console.*`** calls (enforced by Biome, except in `examples/`)
+- **No `console.*`** calls (enforced by oxlint, except in `examples/`)
 - **No Node-specific APIs** in `src/` — no `require()`, no `node:crypto`
 
 ## Common Pitfalls
 
-- **Price strings must keep at least one decimal:** `"1"` → `"1.0"`, `"1.10"` → `"1.1"`.
+- **Amounts are strings:** iyzico accepts `"1"` and `"1.50"` as written. Use `toAmount` and `fromKurus` to build them from numbers.
 - **Auth functions take pre-serialized JSON:** `JSON.stringify("body")` produces `'"body"'`, not `"body"`.
 - **Never use `node:crypto`** — everything goes through Web Crypto (`crypto.subtle`).
 - **All imports need `.js` extensions** — TypeScript won't add them for you.
 
 ## Pull Requests
 
-- Use **conventional commit** format for PR titles: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`.
+- `main` only changes through pull requests. PRs are squash-merged, and the PR title becomes the commit message, so it must be a **conventional commit**: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:` (add `!` for a breaking change, e.g. `feat!:`). A check enforces it, and release-please builds the changelog and version from it.
 - All CI checks must pass (`pnpm check && pnpm lint && pnpm test`).
+- If you change a `uses:` line in a workflow, run `gh actions-lock` (from `gh extension install github/gh-actions-lock`) and commit the updated `.github/workflows/actions.lock`.
 - Describe **what** changed and **why** in the PR description.
 - Keep changes focused — one concern per PR.
 - Add or update tests for any new or changed behavior.

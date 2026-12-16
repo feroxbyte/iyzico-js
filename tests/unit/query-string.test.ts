@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildQueryString } from '../../src/lib/query-string.js'
+import { createMockClient } from '../test-utils.js'
 
 describe('buildQueryString', () => {
 	it('should return empty string when params is undefined', () => {
@@ -41,5 +42,28 @@ describe('buildQueryString', () => {
 	it('should encode special characters in values', () => {
 		const result = buildQueryString({ name: 'hello world' })
 		expect(result).toBe('?name=hello+world')
+	})
+})
+
+// ═══════════════════════════════════════════════════════════════
+//  Query params are typed per endpoint
+//  Each `@ts-expect-error` fails `pnpm check` if a misspelled parameter is ever accepted again.
+//  Every call passes all required fields, so the misspelling is the only possible error.
+// ═══════════════════════════════════════════════════════════════
+
+describe('query params — compile-time checks', () => {
+	it('should reject misspelled parameters', async () => {
+		const { client, requests } = createMockClient()
+
+		// @ts-expect-error -- `transactiondate` is not a parameter
+		await client.reporting.getDailyTransactions({ transactionDate: '2025-01-01', page: 1, transactiondate: 'x' })
+		// @ts-expect-error -- `pageSize` is not a parameter (it's `count`)
+		await client.iyzilink.list({ page: 1, pageSize: 10 })
+		// @ts-expect-error -- `status` is not a parameter (it's `subscriptionStatus`)
+		await client.subscription.search({ status: 'ACTIVE' })
+		// @ts-expect-error -- `paymentID` is not a parameter (it's `paymentId`)
+		await client.reporting.getPaymentDetails({ paymentID: '1' })
+
+		expect(requests).toHaveLength(4)
 	})
 })

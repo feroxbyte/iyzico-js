@@ -4,3 +4,4 @@ coverage/
 .claude/
 *.tsbuildinfo
 .DS_Store
+.vitest/

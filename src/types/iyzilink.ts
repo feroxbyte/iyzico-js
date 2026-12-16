@@ -1,3 +1,4 @@
+import type { Amount } from '../lib/money.js'
 import type { BaseRequest } from './common/api.js'
 import type { Currency, Locale } from './common/enum.js'
 
@@ -21,7 +22,7 @@ export interface IyzilinkCreateRequest extends BaseRequest {
 	/** Product description */
 	description: string
 	/** Price (string with decimal, e.g. "100.0") */
-	price: string
+	price: Amount
 	/** Currency code */
 	currencyCode: Currency
 	/** Base64-encoded product image */
@@ -39,7 +40,7 @@ export interface IyzilinkCreateRequest extends BaseRequest {
 /** Request body for creating a fastlink product */
 export interface IyzilinkFastLinkCreateRequest {
 	/** Price (string with decimal, e.g. "100.0") */
-	price: string
+	price: Amount
 	/** Currency code */
 	currencyCode: Currency
 	/** Response locale */
@@ -57,7 +58,7 @@ export interface IyzilinkUpdateRequest extends BaseRequest {
 	/** Product description */
 	description: string
 	/** Price (string with decimal, e.g. "100.0") */
-	price: string
+	price: Amount
 	/** Currency code */
 	currencyCode: Currency
 	/** Base64-encoded product image */
@@ -76,7 +77,6 @@ export interface IyzilinkUpdateRequest extends BaseRequest {
 
 /** Pagination params for listing iyzilink products */
 export interface IyzilinkListParams {
-	[key: string]: unknown
 	/** Response locale */
 	locale?: Locale
 	/** Merchant-side conversation ID */
@@ -89,7 +89,6 @@ export interface IyzilinkListParams {
 
 /** Query params shared by retrieve, status update, and delete */
 export interface IyzilinkQueryParams {
-	[key: string]: unknown
 	/** Response locale */
 	locale?: Locale
 	/** Merchant-side conversation ID */

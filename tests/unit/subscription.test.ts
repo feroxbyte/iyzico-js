@@ -5,6 +5,7 @@ import {
 	mockErrorResponse,
 	mockPaginatedResponse,
 	mockSuccessResponse,
+	expectApiError,
 } from '../test-utils.js'
 
 // ─── Mock Response Factories ─────────────────────────────────
@@ -147,11 +148,8 @@ describe('subscription.product', () => {
 			const { client } = createMockClient(mockProductResponse())
 			const res = await client.subscription.product.create({ name: 'Premium Magazine' })
 
-			expect(res.status).toBe('success')
-			if (res.status === 'success') {
-				expect(res.data.referenceCode).toBe('prod-ref-001')
-				expect(res.data.name).toBe('Premium Magazine')
-			}
+			expect(res.referenceCode).toBe('prod-ref-001')
+			expect(res.name).toBe('Premium Magazine')
 		})
 	})
 
@@ -197,13 +195,23 @@ describe('subscription.product', () => {
 	})
 
 	describe('delete', () => {
-		it('should DELETE /v2/subscription/products/{ref}', async () => {
-			const { client, lastUrl, lastMethod } = createMockClient(mockBaseSuccessResponse())
+		it('should DELETE /v2/subscription/products/{ref} with a JSON body', async () => {
+			const { client, lastUrl, lastMethod, lastBody } = createMockClient(mockBaseSuccessResponse())
 
 			await client.subscription.product.delete('prod-ref-001')
 
 			expect(lastUrl()).toBe('https://sandbox-api.iyzipay.com/v2/subscription/products/prod-ref-001')
 			expect(lastMethod()).toBe('DELETE')
+			// iyzico answers a body-less DELETE with 404 "System error" and deletes nothing
+			expect(lastBody()).toEqual({})
+		})
+
+		it('should send locale and conversationId when given', async () => {
+			const { client, lastBody } = createMockClient(mockBaseSuccessResponse())
+
+			await client.subscription.product.delete('prod-ref-001', { locale: 'en', conversationId: 'conv-1' })
+
+			expect(lastBody()).toEqual({ locale: 'en', conversationId: 'conv-1' })
 		})
 	})
 })
@@ -225,7 +233,9 @@ describe('subscription.pricingPlan', () => {
 				planPaymentType: 'RECURRING',
 			})
 
-			expect(lastUrl()).toBe('https://sandbox-api.iyzipay.com/v2/subscription/products/prod-ref-001/pricing-plans')
+			expect(lastUrl()).toBe(
+				'https://sandbox-api.iyzipay.com/v2/subscription/products/prod-ref-001/pricing-plans',
+			)
 			expect(lastMethod()).toBe('POST')
 			expect(lastBody().name).toBe('Monthly Plan')
 			expect(lastBody().price).toBe(49.99)
@@ -241,11 +251,8 @@ describe('subscription.pricingPlan', () => {
 				planPaymentType: 'RECURRING',
 			})
 
-			expect(res.status).toBe('success')
-			if (res.status === 'success') {
-				expect(res.data.referenceCode).toBe('plan-ref-001')
-				expect(res.data.paymentInterval).toBe('MONTHLY')
-			}
+			expect(res.referenceCode).toBe('plan-ref-001')
+			expect(res.paymentInterval).toBe('MONTHLY')
 		})
 	})
 
@@ -291,13 +298,23 @@ describe('subscription.pricingPlan', () => {
 	})
 
 	describe('delete', () => {
-		it('should DELETE /v2/subscription/pricing-plans/{ref}', async () => {
-			const { client, lastUrl, lastMethod } = createMockClient(mockBaseSuccessResponse())
+		it('should DELETE /v2/subscription/pricing-plans/{ref} with a JSON body', async () => {
+			const { client, lastUrl, lastMethod, lastBody } = createMockClient(mockBaseSuccessResponse())
 
 			await client.subscription.pricingPlan.delete('plan-ref-001')
 
 			expect(lastUrl()).toBe('https://sandbox-api.iyzipay.com/v2/subscription/pricing-plans/plan-ref-001')
 			expect(lastMethod()).toBe('DELETE')
+			// iyzico answers a body-less DELETE with 404 "System error" and deletes nothing
+			expect(lastBody()).toEqual({})
+		})
+
+		it('should send locale and conversationId when given', async () => {
+			const { client, lastBody } = createMockClient(mockBaseSuccessResponse())
+
+			await client.subscription.pricingPlan.delete('plan-ref-001', { locale: 'en', conversationId: 'conv-1' })
+
+			expect(lastBody()).toEqual({ locale: 'en', conversationId: 'conv-1' })
 		})
 	})
 })
@@ -345,11 +362,8 @@ describe('subscription.initialize', () => {
 			},
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.data.referenceCode).toBe('sub-ref-001')
-			expect(res.data.subscriptionStatus).toBe('ACTIVE')
-		}
+		expect(res.referenceCode).toBe('sub-ref-001')
+		expect(res.subscriptionStatus).toBe('ACTIVE')
 	})
 })
 
@@ -393,11 +407,8 @@ describe('subscription.initializeWithCf', () => {
 			customer: buildSubscriptionCustomer(),
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.token).toBe('mock-token-123')
-			expect(res.checkoutFormContent).toBe('<div>mock form</div>')
-		}
+		expect(res.token).toBe('mock-token-123')
+		expect(res.checkoutFormContent).toBe('<div>mock form</div>')
 	})
 })
 
@@ -415,12 +426,9 @@ describe('subscription.retrieveCfResult', () => {
 		const { client } = createMockClient(mockSubscriptionInitResponse())
 		const res = await client.subscription.retrieveCfResult('checkout-token-123')
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.data.referenceCode).toBe('sub-ref-001')
-			expect(res.data.customerReferenceCode).toBe('cust-ref-001')
-			expect(res.data.subscriptionStatus).toBe('ACTIVE')
-		}
+		expect(res.referenceCode).toBe('sub-ref-001')
+		expect(res.customerReferenceCode).toBe('cust-ref-001')
+		expect(res.subscriptionStatus).toBe('ACTIVE')
 	})
 })
 
@@ -511,11 +519,8 @@ describe('subscription.upgrade', () => {
 			upgradePeriod: 'NOW',
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.data.referenceCode).toBe('sub-ref-002')
-			expect(res.data.pricingPlanReferenceCode).toBe('plan-ref-002')
-		}
+		expect(res.referenceCode).toBe('sub-ref-002')
+		expect(res.pricingPlanReferenceCode).toBe('plan-ref-002')
 	})
 })
 
@@ -555,10 +560,37 @@ describe('subscription.initializeCardUpdate', () => {
 			customerReferenceCode: 'cust-ref-001',
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.token).toBe('mock-token-123')
-		}
+		expect(res.token).toBe('mock-token-123')
+	})
+})
+
+describe('subscription.initializeCardUpdateWithSubscription', () => {
+	it('should POST to /v2/subscription/card-update/checkoutform/initialize/with-subscription', async () => {
+		const { client, lastUrl, lastBody, lastMethod } = createMockClient(mockCheckoutFormResponse())
+
+		await client.subscription.initializeCardUpdateWithSubscription({
+			callbackUrl: 'https://merchant.com/card-update',
+			subscriptionReferenceCode: 'sub-ref-001',
+		})
+
+		expect(lastUrl()).toBe(
+			'https://sandbox-api.iyzipay.com/v2/subscription/card-update/checkoutform/initialize/with-subscription',
+		)
+		expect(lastMethod()).toBe('POST')
+		expect(lastBody()).toEqual({
+			callbackUrl: 'https://merchant.com/card-update',
+			subscriptionReferenceCode: 'sub-ref-001',
+		})
+	})
+
+	it('should return card update checkout form data', async () => {
+		const { client } = createMockClient(mockCheckoutFormResponse())
+		const res = await client.subscription.initializeCardUpdateWithSubscription({
+			callbackUrl: 'https://merchant.com/card-update',
+			subscriptionReferenceCode: 'sub-ref-001',
+		})
+
+		expect(res.token).toBe('mock-token-123')
 	})
 })
 
@@ -596,6 +628,41 @@ function mockPaginatedCustomerResponse() {
 }
 
 describe('subscription.customer', () => {
+	describe('create', () => {
+		it('should POST the customer to /v2/subscription/customers', async () => {
+			const { client, lastUrl, lastBody, lastMethod } = createMockClient(mockCustomerResponse())
+
+			await client.subscription.customer.create({
+				locale: 'tr',
+				conversationId: '1',
+				...buildSubscriptionCustomer(),
+			})
+
+			expect(lastUrl()).toBe('https://sandbox-api.iyzipay.com/v2/subscription/customers')
+			expect(lastMethod()).toBe('POST')
+			expect(lastBody()).toEqual({ locale: 'tr', conversationId: '1', ...buildSubscriptionCustomer() })
+		})
+
+		it('should return the created customer', async () => {
+			const { client } = createMockClient(mockCustomerResponse())
+			const res = await client.subscription.customer.create(buildSubscriptionCustomer())
+
+			expect(res.referenceCode).toBe('cust-ref-001')
+		})
+	})
+
+	describe('delete', () => {
+		it('should POST to /v2/subscription/customers/delete/{ref} without a body', async () => {
+			const { client, lastUrl, lastMethod, lastHasBody } = createMockClient(mockBaseSuccessResponse())
+
+			await client.subscription.customer.delete('cust-ref-001')
+
+			expect(lastUrl()).toBe('https://sandbox-api.iyzipay.com/v2/subscription/customers/delete/cust-ref-001')
+			expect(lastMethod()).toBe('POST')
+			expect(lastHasBody()).toBe(false)
+		})
+	})
+
 	describe('retrieve', () => {
 		it('should GET /v2/subscription/customers/{ref}', async () => {
 			const { client, lastUrl, lastMethod } = createMockClient(mockCustomerResponse())
@@ -610,13 +677,10 @@ describe('subscription.customer', () => {
 			const { client } = createMockClient(mockCustomerResponse())
 			const res = await client.subscription.customer.retrieve('cust-ref-001')
 
-			expect(res.status).toBe('success')
-			if (res.status === 'success') {
-				expect(res.data.referenceCode).toBe('cust-ref-001')
-				expect(res.data.name).toBe('John')
-				expect(res.data.email).toBe('john@example.com')
-				expect(res.data.billingAddress?.district).toBe('Kadikoy')
-			}
+			expect(res.referenceCode).toBe('cust-ref-001')
+			expect(res.name).toBe('John')
+			expect(res.email).toBe('john@example.com')
+			expect(res.billingAddress?.district).toBe('Kadikoy')
 		})
 	})
 
@@ -671,11 +735,8 @@ describe('subscription.customer', () => {
 			const { client } = createMockClient(mockPaginatedCustomerResponse())
 			const res = await client.subscription.customer.list({ page: 1, count: 10 })
 
-			expect(res.status).toBe('success')
-			if (res.status === 'success') {
-				expect(res.data.totalCount).toBe(1)
-				expect(res.data.items[0]!.referenceCode).toBe('cust-ref-001')
-			}
+			expect(res.totalCount).toBe(1)
+			expect(res.items[0]!.referenceCode).toBe('cust-ref-001')
 		})
 	})
 })
@@ -685,49 +746,44 @@ describe('subscription.customer', () => {
 // ═══════════════════════════════════════════════════════════════
 
 describe('subscription error handling', () => {
-	it('should return error response for product create', async () => {
+	it('should throw IyzipayApiError for product create', async () => {
 		const { client } = createMockClient(
 			mockErrorResponse({ errorCode: '100001', errorMessage: 'Product name is required' }),
 		)
-		const res = await client.subscription.product.create({ name: '' })
+		const res = await expectApiError(client.subscription.product.create({ name: '' }))
 
-		expect(res.status).toBe('failure')
-		if (res.status === 'failure') {
-			expect(res.errorCode).toBe('100001')
-			expect(res.errorMessage).toBe('Product name is required')
-		}
+		expect(res.errorCode).toBe('100001')
+		expect(res.errorMessage).toBe('Product name is required')
 	})
 
-	it('should return error response for subscription initialize', async () => {
+	it('should throw IyzipayApiError for subscription initialize', async () => {
 		const { client } = createMockClient(
 			mockErrorResponse({ errorCode: '100010', errorMessage: 'Invalid pricing plan' }),
 		)
-		const res = await client.subscription.initialize({
-			pricingPlanReferenceCode: 'invalid-ref',
-			subscriptionInitialStatus: 'ACTIVE',
-			customer: buildSubscriptionCustomer(),
-			paymentCard: {
-				cardHolderName: 'John Doe',
-				cardNumber: '5528790000000008',
-				expireYear: '2030',
-				expireMonth: '12',
-				cvc: '123',
-			},
-		})
+		const res = await expectApiError(
+			client.subscription.initialize({
+				pricingPlanReferenceCode: 'invalid-ref',
+				subscriptionInitialStatus: 'ACTIVE',
+				customer: buildSubscriptionCustomer(),
+				paymentCard: {
+					cardHolderName: 'John Doe',
+					cardNumber: '5528790000000008',
+					expireYear: '2030',
+					expireMonth: '12',
+					cvc: '123',
+				},
+			}),
+		)
 
-		expect(res.status).toBe('failure')
-		if (res.status === 'failure') {
-			expect(res.errorCode).toBe('100010')
-		}
+		expect(res.errorCode).toBe('100010')
 	})
 
-	it('should return error response for subscription cancel', async () => {
+	it('should throw IyzipayApiError for subscription cancel', async () => {
 		const { client } = createMockClient(
 			mockErrorResponse({ errorCode: '100004', errorMessage: 'Subscription not found' }),
 		)
-		const res = await client.subscription.cancel('invalid-ref')
+		const res = await expectApiError(client.subscription.cancel('invalid-ref'))
 
-		expect(res.status).toBe('failure')
 		expect((res as unknown as { errorCode: string }).errorCode).toBe('100004')
 	})
 })

@@ -1,4 +1,5 @@
 import type { HttpClient } from '../../core/http.js'
+import { assertPaymentAmounts } from '../../core/validate-amounts.js'
 import type { ApiResponse } from '../../types/common/api.js'
 import type {
 	CheckoutFormInitializeRequest,
@@ -36,6 +37,7 @@ export class CheckoutFormResource {
 	 * @see {@link https://docs.iyzico.com/odeme-metotlari/odeme-formu/cf-entegrasyonu/cf-baslatma | CF Başlatma}
 	 */
 	async initialize(request: CheckoutFormInitializeRequest): Promise<ApiResponse<CheckoutFormInitializeResponse>> {
+		assertPaymentAmounts(request)
 		return this.http.post('/payment/iyzipos/checkoutform/initialize/auth/ecom', request)
 	}
 
@@ -47,11 +49,18 @@ export class CheckoutFormResource {
 	 * completes the form, retrieve the result with `retrieve()`, then capture later
 	 * with `iyzipay.payment.createPostAuth()`.
 	 *
+	 * @example
+	 * ```ts
+	 * const form = await iyzipay.payment.checkoutForm.initializePreAuth({ ...checkoutFormRequest })
+	 * 	// Render form.checkoutFormContent; capture later with payment.createPostAuth
+	 * ```
+	 *
 	 * @see {@link https://docs.iyzico.com/odeme-metotlari/on-provizyon/on-provizyon-entegrasyonu/provizyon-baslatma/iyzico-odeme-formu-checkoutform | Ön Provizyon Başlatma (Checkout Form)}
 	 */
 	async initializePreAuth(
 		request: CheckoutFormPreAuthInitializeRequest,
 	): Promise<ApiResponse<CheckoutFormPreAuthInitializeResponse>> {
+		assertPaymentAmounts(request)
 		return this.http.post('/payment/iyzipos/checkoutform/initialize/preauth/ecom', request)
 	}
 

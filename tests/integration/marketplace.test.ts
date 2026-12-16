@@ -10,53 +10,31 @@ import {
 
 const sandbox = new Iyzipay(SANDBOX_OPTIONS)
 
+// iyzico has no endpoint to delete a sub-merchant, so every one created here stays in the shared
+// sandbox. The file creates two (one of each type) and the later tests share the personal one.
+let subMerchantKey: string
+let subMerchantExternalId: string
+
 // ═══════════════════════════════════════════════════════════════
 //  Sub-Merchant Create
 // ═══════════════════════════════════════════════════════════════
 
 describe('marketplace.subMerchant.create', () => {
 	it('should create a personal sub-merchant', async () => {
-		const res = await sandbox.marketplace.subMerchant.create(buildPersonalSubMerchantRequest())
+		const externalId = `sub-${randomId()}`
+		const res = await sandbox.marketplace.subMerchant.create(
+			buildPersonalSubMerchantRequest({ subMerchantExternalId: externalId }),
+		)
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.subMerchantKey).toBeTruthy()
-		}
+		expect(res.subMerchantKey).toBeTruthy()
+		subMerchantKey = res.subMerchantKey
+		subMerchantExternalId = externalId
 	})
 
 	it('should create a limited company sub-merchant', async () => {
 		const res = await sandbox.marketplace.subMerchant.create(buildLimitedCompanySubMerchantRequest())
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.subMerchantKey).toBeTruthy()
-		}
-	})
-})
-
-// ═══════════════════════════════════════════════════════════════
-//  Sub-Merchant Update
-// ═══════════════════════════════════════════════════════════════
-
-describe('marketplace.subMerchant.update', () => {
-	it('should update an existing sub-merchant', async () => {
-		const createRes = await sandbox.marketplace.subMerchant.create(buildPersonalSubMerchantRequest())
-		expect(createRes.status).toBe('success')
-		if (createRes.status !== 'success') return
-
-		const updateRes = await sandbox.marketplace.subMerchant.update({
-			subMerchantKey: createRes.subMerchantKey,
-			name: 'Updated Store Name',
-			email: 'updated@merchant.com',
-			gsmNumber: '+905350000000',
-			address: 'Updated Address, Kadikoy, Istanbul',
-			iban: 'TR180006200119000006672315',
-			contactName: 'John',
-			contactSurname: 'Doe',
-			identityNumber: '74300864791',
-		})
-
-		expect(updateRes.status).toBe('success')
+		expect(res.subMerchantKey).toBeTruthy()
 	})
 })
 
@@ -66,21 +44,13 @@ describe('marketplace.subMerchant.update', () => {
 
 describe('marketplace.subMerchant.retrieve', () => {
 	it('should retrieve a sub-merchant by externalId', async () => {
-		const externalId = `sub-${randomId()}`
-		const createRes = await sandbox.marketplace.subMerchant.create(
-			buildPersonalSubMerchantRequest({ subMerchantExternalId: externalId }),
-		)
-		expect(createRes.status).toBe('success')
-		if (createRes.status !== 'success') return
+		expect(subMerchantKey, 'set by an earlier test in this file').toBeTruthy()
 
-		const res = await sandbox.marketplace.subMerchant.retrieve({ subMerchantExternalId: externalId })
+		const res = await sandbox.marketplace.subMerchant.retrieve({ subMerchantExternalId })
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.subMerchantKey).toBe(createRes.subMerchantKey)
-			expect(res.subMerchantExternalId).toBe(externalId)
-			expect(res.email).toBe('sub@merchant.com')
-		}
+		expect(res.subMerchantKey).toBe(subMerchantKey)
+		expect(res.subMerchantExternalId).toBe(subMerchantExternalId)
+		expect(res.email).toBe('sub@merchant.com')
 	})
 })
 
@@ -90,28 +60,18 @@ describe('marketplace.subMerchant.retrieve', () => {
 
 describe('marketplace.subMerchant.updatePayoutItem', () => {
 	it('should update the payout amount on a payment item', async () => {
-		// 1. Create sub-merchant
-		const createRes = await sandbox.marketplace.subMerchant.create(buildPersonalSubMerchantRequest())
-		expect(createRes.status).toBe('success')
-		if (createRes.status !== 'success') return
+		expect(subMerchantKey, 'set by an earlier test in this file').toBeTruthy()
+		const paymentRes = await sandbox.payment.create(buildMarketplacePaymentRequest(subMerchantKey))
 
-		// 2. Make a marketplace payment
-		const paymentRes = await sandbox.payment.create(buildMarketplacePaymentRequest(createRes.subMerchantKey))
-		expect(paymentRes.status).toBe('success')
-		if (paymentRes.status !== 'success') return
-
-		// 3. Update payout amount on first item
+		// Update the payout amount on the first item
 		const firstItem = paymentRes.itemTransactions[0]!
 		const updateRes = await sandbox.marketplace.subMerchant.updatePayoutItem({
 			paymentTransactionId: firstItem.paymentTransactionId,
-			subMerchantKey: createRes.subMerchantKey,
+			subMerchantKey,
 			subMerchantPrice: 0.29,
 		})
 
-		expect(updateRes.status).toBe('success')
-		if (updateRes.status === 'success') {
-			expect(updateRes.paymentTransactionId).toBe(firstItem.paymentTransactionId)
-		}
+		expect(updateRes.paymentTransactionId).toBe(firstItem.paymentTransactionId)
 	})
 })
 
@@ -119,35 +79,24 @@ describe('marketplace.subMerchant.updatePayoutItem', () => {
 //  Approval
 // ═══════════════════════════════════════════════════════════════
 
-describe('marketplace.approval', () => {
+describe('marketplace.approval.approve', () => {
 	it('should approve a payment item', async () => {
-		const createRes = await sandbox.marketplace.subMerchant.create(buildPersonalSubMerchantRequest())
-		expect(createRes.status).toBe('success')
-		if (createRes.status !== 'success') return
-
-		const paymentRes = await sandbox.payment.create(buildMarketplacePaymentRequest(createRes.subMerchantKey))
-		expect(paymentRes.status).toBe('success')
-		if (paymentRes.status !== 'success') return
+		expect(subMerchantKey, 'set by an earlier test in this file').toBeTruthy()
+		const paymentRes = await sandbox.payment.create(buildMarketplacePaymentRequest(subMerchantKey))
 
 		const firstItem = paymentRes.itemTransactions[0]!
 		const approvalRes = await sandbox.marketplace.approval.approve({
 			paymentTransactionId: firstItem.paymentTransactionId,
 		})
 
-		expect(approvalRes.status).toBe('success')
-		if (approvalRes.status === 'success') {
-			expect(approvalRes.paymentTransactionId).toBe(firstItem.paymentTransactionId)
-		}
+		expect(approvalRes.paymentTransactionId).toBe(firstItem.paymentTransactionId)
 	})
+})
 
+describe('marketplace.approval.disapprove', () => {
 	it('should disapprove a previously approved payment item', async () => {
-		const createRes = await sandbox.marketplace.subMerchant.create(buildPersonalSubMerchantRequest())
-		expect(createRes.status).toBe('success')
-		if (createRes.status !== 'success') return
-
-		const paymentRes = await sandbox.payment.create(buildMarketplacePaymentRequest(createRes.subMerchantKey))
-		expect(paymentRes.status).toBe('success')
-		if (paymentRes.status !== 'success') return
+		expect(subMerchantKey, 'set by an earlier test in this file').toBeTruthy()
+		const paymentRes = await sandbox.payment.create(buildMarketplacePaymentRequest(subMerchantKey))
 
 		const firstItem = paymentRes.itemTransactions[0]!
 
@@ -155,16 +104,38 @@ describe('marketplace.approval', () => {
 		const approvalRes = await sandbox.marketplace.approval.approve({
 			paymentTransactionId: firstItem.paymentTransactionId,
 		})
-		expect(approvalRes.status).toBe('success')
+		expect(approvalRes.paymentTransactionId).toBe(firstItem.paymentTransactionId)
 
 		// Then disapprove
 		const disapprovalRes = await sandbox.marketplace.approval.disapprove({
 			paymentTransactionId: firstItem.paymentTransactionId,
 		})
 
-		expect(disapprovalRes.status).toBe('success')
-		if (disapprovalRes.status === 'success') {
-			expect(disapprovalRes.paymentTransactionId).toBe(firstItem.paymentTransactionId)
-		}
+		expect(disapprovalRes.paymentTransactionId).toBe(firstItem.paymentTransactionId)
+	})
+})
+
+// ═══════════════════════════════════════════════════════════════
+//  Sub-Merchant Update
+// ═══════════════════════════════════════════════════════════════
+
+describe('marketplace.subMerchant.update', () => {
+	// Last in the file: it changes the shared sub-merchant's email, which the retrieve test checks.
+	it('should update an existing sub-merchant', async () => {
+		expect(subMerchantKey, 'set by an earlier test in this file').toBeTruthy()
+
+		await expect(
+			sandbox.marketplace.subMerchant.update({
+				subMerchantKey,
+				name: 'Updated Store Name',
+				email: 'updated@merchant.com',
+				gsmNumber: '+905350000000',
+				address: 'Updated Address, Kadikoy, Istanbul',
+				iban: 'TR180006200119000006672315',
+				contactName: 'John',
+				contactSurname: 'Doe',
+				identityNumber: '74300864791',
+			}),
+		).resolves.toMatchObject({ status: 'success' })
 	})
 })

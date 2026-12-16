@@ -1,4 +1,5 @@
 import type { HttpClient } from '../core/http.js'
+import { assertAmount } from '../core/validate-amounts.js'
 import type { ApiResponse } from '../types/common/api.js'
 import type {
 	RefundAmountBasedCreateRequest,
@@ -31,6 +32,7 @@ export class RefundResource {
 	 * @see {@link https://docs.iyzico.com/ileri-seviye/iade-ve-iptal | İade ve İptal}
 	 */
 	async create(request: RefundCreateRequest): Promise<ApiResponse<RefundResponse>> {
+		assertAmount('price', request.price)
 		return this.http.post('/payment/refund', request)
 	}
 
@@ -54,6 +56,7 @@ export class RefundResource {
 	 * @see {@link https://docs.iyzico.com/ek-servisler/iptal-ve-iade | İptal ve İade}
 	 */
 	async createAmountBased(request: RefundAmountBasedCreateRequest): Promise<ApiResponse<RefundAmountBasedResponse>> {
+		assertAmount('price', request.price)
 		return this.http.post('/v2/payment/refund', request)
 	}
 
@@ -78,6 +81,7 @@ export class RefundResource {
 	 * @see {@link https://docs.iyzico.com/ek-servisler/iptal-ve-iade | İptal ve İade}
 	 */
 	async createChargedFromMerchant(request: RefundCreateRequest): Promise<ApiResponse<RefundResponse>> {
+		assertAmount('price', request.price)
 		return this.http.post('/payment/iyzipos/refund/merchant/charge', request)
 	}
 }

@@ -1,11 +1,4 @@
 /**
- * Formats a price string for Iyzico API compatibility.
- *
- * - Ensures at least one decimal digit: "22" → "22.0"
- * - Strips trailing zeros but keeps at least one: "15.340000" → "15.34", "22.00" → "22.0"
- * - Preserves significant zeros: "23.00450067" → "23.00450067"
- */
-/**
  * Strips trailing zeros from a price value for signature verification.
  *
  * Unlike {@link formatPrice} (which always preserves at least one decimal digit),
@@ -33,6 +26,13 @@ export function stripTrailingZeros(value: string | number): string {
 	return str.slice(0, i + 1)
 }
 
+/**
+ * Formats a price string for Iyzico API compatibility.
+ *
+ * - Ensures at least one decimal digit: "22" → "22.0"
+ * - Strips trailing zeros but keeps at least one: "15.340000" → "15.34", "22.00" → "22.0"
+ * - Preserves significant zeros: "23.00450067" → "23.00450067"
+ */
 export function formatPrice(price: string): string {
 	if (!price.includes('.')) {
 		return `${price}.0`

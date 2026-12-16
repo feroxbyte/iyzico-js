@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createMockClient, mockErrorResponse, mockSuccessResponse } from '../test-utils.js'
+import { createMockClient, mockErrorResponse, mockSuccessResponse, expectApiError } from '../test-utils.js'
 
 // ─── Mock Response Factories ─────────────────────────────────
 
@@ -102,36 +102,32 @@ describe('cardStorage.create', () => {
 			},
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.cardUserKey).toBe('card-user-key-abc123')
-			expect(res.cardToken).toBe('card-token-xyz789')
-			expect(res.binNumber).toBe('552879')
-			expect(res.lastFourDigits).toBe('0008')
-			expect(res.cardType).toBe('CREDIT_CARD')
-			expect(res.cardAssociation).toBe('MASTER_CARD')
-		}
+		expect(res.cardUserKey).toBe('card-user-key-abc123')
+		expect(res.cardToken).toBe('card-token-xyz789')
+		expect(res.binNumber).toBe('552879')
+		expect(res.lastFourDigits).toBe('0008')
+		expect(res.cardType).toBe('CREDIT_CARD')
+		expect(res.cardAssociation).toBe('MASTER_CARD')
 	})
 
-	it('should return error response on failure', async () => {
+	it('should throw IyzipayApiError on failure', async () => {
 		const { client } = createMockClient(
 			mockErrorResponse({ errorCode: '5126', errorMessage: 'Card user key not found' }),
 		)
 
-		const res = await client.cardStorage.create({
-			email: 'test@example.com',
-			card: {
-				cardHolderName: 'John Doe',
-				cardNumber: '0000000000000000',
-				expireYear: '2030',
-				expireMonth: '12',
-			},
-		})
+		const res = await expectApiError(
+			client.cardStorage.create({
+				email: 'test@example.com',
+				card: {
+					cardHolderName: 'John Doe',
+					cardNumber: '0000000000000000',
+					expireYear: '2030',
+					expireMonth: '12',
+				},
+			}),
+		)
 
-		expect(res.status).toBe('failure')
-		if (res.status === 'failure') {
-			expect(res.errorCode).toBe('5126')
-		}
+		expect(res.errorCode).toBe('5126')
 	})
 
 	it('should forward optional externalId', async () => {
@@ -175,29 +171,25 @@ describe('cardStorage.list', () => {
 			cardUserKey: 'card-user-key-abc123',
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.cardUserKey).toBe('card-user-key-abc123')
-			expect(res.cardDetails).toHaveLength(1)
-			expect(res.cardDetails[0]!.cardToken).toBe('card-token-xyz789')
-			expect(res.cardDetails[0]!.binNumber).toBe('552879')
-			expect(res.cardDetails[0]!.lastFourDigits).toBe('0008')
-		}
+		expect(res.cardUserKey).toBe('card-user-key-abc123')
+		expect(res.cardDetails).toHaveLength(1)
+		expect(res.cardDetails[0]!.cardToken).toBe('card-token-xyz789')
+		expect(res.cardDetails[0]!.binNumber).toBe('552879')
+		expect(res.cardDetails[0]!.lastFourDigits).toBe('0008')
 	})
 
-	it('should return error on failure', async () => {
+	it('should throw IyzipayApiError on failure', async () => {
 		const { client } = createMockClient(
 			mockErrorResponse({ errorCode: '5126', errorMessage: 'Card user key not found' }),
 		)
 
-		const res = await client.cardStorage.list({
-			cardUserKey: 'invalid-key',
-		})
+		const res = await expectApiError(
+			client.cardStorage.list({
+				cardUserKey: 'invalid-key',
+			}),
+		)
 
-		expect(res.status).toBe('failure')
-		if (res.status === 'failure') {
-			expect(res.errorCode).toBe('5126')
-		}
+		expect(res.errorCode).toBe('5126')
 	})
 })
 
@@ -222,29 +214,30 @@ describe('cardStorage.delete', () => {
 		expect(body.cardToken).toBe('card-token-xyz789')
 	})
 
-	it('should return success status', async () => {
+	it('should resolve on success', async () => {
 		const { client } = createMockClient(mockSuccessResponse())
 
-		const res = await client.cardStorage.delete({
-			cardUserKey: 'card-user-key-abc123',
-			cardToken: 'card-token-xyz789',
-		})
-
-		expect(res.status).toBe('success')
+		await expect(
+			client.cardStorage.delete({
+				cardUserKey: 'card-user-key-abc123',
+				cardToken: 'card-token-xyz789',
+			}),
+		).resolves.toMatchObject({ status: 'success' })
 	})
 
-	it('should return error on failure', async () => {
-		const { client } = createMockClient(mockErrorResponse({ errorCode: '5128', errorMessage: 'Card token not found' }))
+	it('should throw IyzipayApiError on failure', async () => {
+		const { client } = createMockClient(
+			mockErrorResponse({ errorCode: '5128', errorMessage: 'Card token not found' }),
+		)
 
-		const res = await client.cardStorage.delete({
-			cardUserKey: 'card-user-key-abc123',
-			cardToken: 'invalid-token',
-		})
+		const res = await expectApiError(
+			client.cardStorage.delete({
+				cardUserKey: 'card-user-key-abc123',
+				cardToken: 'invalid-token',
+			}),
+		)
 
-		expect(res.status).toBe('failure')
-		if (res.status === 'failure') {
-			expect(res.errorCode).toBe('5128')
-			expect(res.errorMessage).toBe('Card token not found')
-		}
+		expect(res.errorCode).toBe('5128')
+		expect(res.errorMessage).toBe('Card token not found')
 	})
 })

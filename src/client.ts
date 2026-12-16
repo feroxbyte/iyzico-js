@@ -9,6 +9,7 @@ import { PaymentNamespace } from './resources/payment/index.js'
 import { RefundResource } from './resources/refund.js'
 import { ReportingResource } from './resources/reporting.js'
 import { SubscriptionNamespace } from './resources/subscription/index.js'
+import { WebhookResource } from './resources/webhook.js'
 
 /**
  * Configuration options for the iyzico client.
@@ -18,6 +19,8 @@ import { SubscriptionNamespace } from './resources/subscription/index.js'
  * {@link https://merchant.iyzipay.com | iyzico merchant panel}.
  * Use `https://api.iyzipay.com` for production or `https://sandbox-api.iyzipay.com`
  * for the sandbox environment.
+ *
+ * `new Iyzipay(options)` throws `IyzipayConfigError` if an option is missing or invalid.
  */
 export interface IyzipayOptions {
 	/** Your iyzico API key from the merchant panel. */
@@ -48,6 +51,8 @@ export interface IyzipayOptions {
  * - `installment` — installment plan query
  * - `iyzilink` — payment link (iyzilink / fastlink) management
  * - `cardStorage` — register, list, and delete stored cards for one-click payments
+ * - `reporting` — payment details, daily and scrolled transaction reports, settlement reports
+ * - `webhook` — merchant webhook URL setting
  *
  * @example
  * ```ts
@@ -201,6 +206,16 @@ export class Iyzipay {
 	 */
 	readonly reporting: ReportingResource
 
+	/**
+	 * Merchant webhook settings.
+	 *
+	 * @example
+	 * ```ts
+	 * await iyzipay.webhook.updateUrl({ webhookUrl: 'https://shop.example.com/iyzico/webhook' })
+	 * ```
+	 */
+	readonly webhook: WebhookResource
+
 	constructor(options: IyzipayOptions) {
 		this.http = new HttpClient(options)
 		this.payment = new PaymentNamespace(this.http)
@@ -213,5 +228,6 @@ export class Iyzipay {
 		this.iyzilink = new IyzilinkResource(this.http)
 		this.cardStorage = new CardStorageResource(this.http)
 		this.reporting = new ReportingResource(this.http)
+		this.webhook = new WebhookResource(this.http)
 	}
 }

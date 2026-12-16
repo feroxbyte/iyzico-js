@@ -2,7 +2,7 @@
  * Modern TypeScript client for the iyzico payment API.
  *
  * @remarks
- * Zero-dependency SDK using only `fetch` and Web Crypto API — runs in Node.js 18+,
+ * Zero-dependency SDK using only `fetch` and Web Crypto API — runs in Node.js 22+,
  * Deno, Bun, and Cloudflare Workers.
  *
  * Access all payment flows through the `Iyzipay` class:
@@ -17,6 +17,9 @@
  * | `bin` | BIN (Bank Identification Number) lookup |
  * | `installment` | Installment plan query |
  * | `iyzilink` | Payment link (iyzilink / fastlink) management |
+ * | `cardStorage` | Register, list and delete stored cards |
+ * | `reporting` | Payment details, transaction and settlement reports |
+ * | `webhook` | Merchant webhook URL setting |
  *
  * @example
  * ```ts
@@ -43,8 +46,17 @@
  */
 
 export { Iyzipay, type IyzipayOptions } from './client.js'
-// Error classes for transport-level failures
-export { IyzipayConnectionError, IyzipayError, IyzipayParseError, IyzipayTimeoutError } from './core/errors.js'
+// Error classes: API failures, invalid options or amounts, transport failures
+export {
+	IyzipayApiError,
+	IyzipayConfigError,
+	IyzipayConnectionError,
+	IyzipayError,
+	IyzipayParseError,
+	IyzipayTimeoutError,
+} from './core/errors.js'
+// Money helpers
+export { type Amount, fromKurus, isAmount, toAmount, toKurus } from './lib/money.js'
 // Signature verification utilities
 export {
 	verifyCallbackSignature,

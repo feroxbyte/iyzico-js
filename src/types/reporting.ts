@@ -16,7 +16,6 @@ export type ReportingTransactionType = 'CANCEL' | 'PAYMENT' | 'REFUND'
 
 /** Query params for the payment details reporting endpoint */
 export interface ReportingPaymentDetailsParams extends BaseRequest {
-	[key: string]: unknown
 	/** Payment ID — required if `paymentConversationId` is not sent */
 	paymentId?: string
 	/** Conversation ID of the payment — required if `paymentId` is not sent */
@@ -25,11 +24,26 @@ export interface ReportingPaymentDetailsParams extends BaseRequest {
 
 /** Query params for the daily transactions reporting endpoint */
 export interface ReportingDailyTransactionsParams extends BaseRequest {
-	[key: string]: unknown
 	/** Page number (1-based) */
 	page: number
 	/** Date to query (YYYY-MM-DD format, e.g. `2025-07-24`) */
 	transactionDate: string
+}
+
+/** Query params for the scroll transactions reporting endpoint (cursor-paginated) */
+export interface ReportingScrollTransactionsParams extends BaseRequest {
+	/** Date to query (YYYY-MM-DD format, e.g. `2025-07-24`) */
+	transactionDate: string
+	/** Sort order by transaction time (default `ASC`) */
+	documentScrollVoSortingOrder?: 'ASC' | 'DESC'
+	/** Cursor: the `lastId` from the previous page's response. Omit for the first page. */
+	lastId?: string
+}
+
+/** Request for the settlement reports (payout completed, bounced) */
+export interface ReportingSettlementRequest extends BaseRequest {
+	/** Day to report on, as `yyyy-MM-dd HH:mm:ss` (e.g. `2025-07-24 00:00:00`) */
+	date: string
 }
 
 // ─── Nested sub-objects ─────────────────────────────────────
@@ -324,4 +338,56 @@ export interface ReportingDailyTransactionsResponse {
 	currentPage?: number
 	/** Total number of pages (absent when result set is empty) */
 	totalPageCount?: number
+}
+
+/** Success payload for the scroll transactions reporting endpoint */
+export interface ReportingScrollTransactionsResponse {
+	/** Transactions on this page (same item shape as daily transactions) */
+	transactions: ReportingDailyTransactionItem[]
+	/** Total number of pages for the day */
+	totalPageCount?: number
+	/** Cursor for the next page: pass it back as `lastId` */
+	lastId?: string
+}
+
+/** A completed payout in the settlement report (shape from the official SDKs) */
+export interface ReportingPayoutCompletedTransaction {
+	/** Line-item payment transaction ID */
+	paymentTransactionId: string
+	/** Amount paid out */
+	payoutAmount: number
+	/** Payout type */
+	payoutType: string
+	/** Sub-merchant key (marketplace payouts) */
+	subMerchantKey?: string
+	/** Payout currency */
+	currency: Currency
+}
+
+/** Success payload for the payout completed settlement report */
+export interface ReportingPayoutCompletedResponse {
+	/** Payouts completed on the requested day */
+	payoutCompletedTransactions: ReportingPayoutCompletedTransaction[]
+}
+
+/** A bounced bank transfer in the settlement report (shape from the official SDKs) */
+export interface ReportingBouncedRow {
+	/** Sub-merchant key */
+	subMerchantKey?: string
+	/** IBAN the transfer was sent to */
+	iban: string
+	/** Contact first name */
+	contactName?: string
+	/** Contact last name */
+	contactSurname?: string
+	/** Company title (for company sub-merchants) */
+	legalCompanyTitle?: string
+	/** Sub-merchant type */
+	marketplaceSubmerchantType?: string
+}
+
+/** Success payload for the bounced payments settlement report */
+export interface ReportingBouncedPaymentsResponse {
+	/** Bank transfers that bounced on the requested day */
+	bouncedRows: ReportingBouncedRow[]
 }

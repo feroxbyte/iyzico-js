@@ -1,3 +1,4 @@
+import type { Amount } from '../lib/money.js'
 import type { BaseRequest } from './common/api.js'
 import type { CardAssociation, CardFamily, CardType } from './common/enum.js'
 
@@ -6,7 +7,7 @@ import type { CardAssociation, CardFamily, CardType } from './common/enum.js'
 /** Request to query available installment options */
 export interface InstallmentQueryRequest extends BaseRequest {
 	/** Basket total price (decimal string, e.g. `'100.0'`) */
-	price: string
+	price: Amount
 	/** Optional BIN number to filter installments for a specific card */
 	binNumber?: string
 }

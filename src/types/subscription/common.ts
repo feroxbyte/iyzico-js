@@ -4,8 +4,6 @@ export type {
 	ResponseDataV2 as SubscriptionDataResponse,
 	ResponseErrorV2 as SubscriptionErrorResponse,
 	ResponsePaginatedDataV2 as SubscriptionPaginatedData,
-	ResponsePaginatedV2 as SubscriptionPaginatedResponse,
-	ResponseV2 as SubscriptionResponse,
 } from '../common/v2.js'
 
 // ─── Enums ──────────────────────────────────────────────────────
@@ -64,8 +62,8 @@ export interface SubscriptionBillingAddress {
 	contactName: string
 	/** City */
 	city: string
-	/** District (ilçe) within the city */
-	district?: string
+	/** District (ilçe) within the city. Responses return `null` when it was not set. */
+	district?: string | null
 	/** Country */
 	country: string
 }
@@ -80,8 +78,8 @@ export interface SubscriptionShippingAddress {
 	contactName?: string
 	/** City */
 	city?: string
-	/** District (ilçe) within the city */
-	district?: string
+	/** District (ilçe) within the city. Responses return `null` when it was not set. */
+	district?: string | null
 	/** Country */
 	country?: string
 }

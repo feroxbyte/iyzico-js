@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Iyzipay } from '../../src/client.js'
 import { randomId, SANDBOX_OPTIONS } from '../helpers.js'
+import { expectApiError } from '../test-utils.js'
 
 const sandbox = new Iyzipay(SANDBOX_OPTIONS)
 
@@ -16,15 +17,12 @@ describe('bin.check', () => {
 			binNumber: '552879',
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.binNumber).toBe('552879')
-			expect(res.cardType).toBeTruthy()
-			expect(res.cardAssociation).toBe('MASTER_CARD')
-			expect(res.bankName).toBeTruthy()
-			expect(res.bankCode).toBeGreaterThan(0)
-			expect(res.commercial).toBeOneOf([0, 1])
-		}
+		expect(res.binNumber).toBe('552879')
+		expect(res.cardType).toBeTruthy()
+		expect(res.cardAssociation).toBe('MASTER_CARD')
+		expect(res.bankName).toBeTruthy()
+		expect(res.bankCode).toBeGreaterThan(0)
+		expect(res.commercial).toBeOneOf([0, 1])
 	})
 
 	it('should return card metadata for a valid Visa BIN', async () => {
@@ -34,21 +32,19 @@ describe('bin.check', () => {
 			binNumber: '454671',
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.binNumber).toBe('454671')
-			expect(res.cardAssociation).toBe('VISA')
-		}
+		expect(res.binNumber).toBe('454671')
+		expect(res.cardAssociation).toBe('VISA')
 	})
 
 	it('should fail with an invalid BIN number', async () => {
-		const res = await sandbox.bin.check({
-			locale: 'tr',
-			conversationId: randomId(),
-			binNumber: '000000',
-		})
-
-		expect(res.status).toBe('failure')
+		const res = await expectApiError(
+			sandbox.bin.check({
+				locale: 'tr',
+				conversationId: randomId(),
+				binNumber: '000000',
+			}),
+		)
+		expect(res.errorCode).toBeTruthy()
 	})
 
 	it('should echo conversationId back in response', async () => {
@@ -67,17 +63,14 @@ describe('bin.check — commercial card', () => {
 	it('should report a commercial Yapı Kredi World card', async () => {
 		const res = await sandbox.bin.check({ locale: 'tr', conversationId: '123456789', binNumber: '552659' })
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.locale).toBe('tr')
-			expect(res.conversationId).toBe('123456789')
-			expect(res.binNumber).toBe('552659')
-			expect(res.cardType).toBe('CREDIT_CARD')
-			expect(res.cardAssociation).toBe('MASTER_CARD')
-			expect(res.cardFamily).toBe('World')
-			expect(res.bankName).toBe('Yapı Kredi Bankası')
-			expect(res.bankCode).toBe(67)
-			expect(res.commercial).toBe(1)
-		}
+		expect(res.locale).toBe('tr')
+		expect(res.conversationId).toBe('123456789')
+		expect(res.binNumber).toBe('552659')
+		expect(res.cardType).toBe('CREDIT_CARD')
+		expect(res.cardAssociation).toBe('MASTER_CARD')
+		expect(res.cardFamily).toBe('World')
+		expect(res.bankName).toBe('Yapı Kredi Bankası')
+		expect(res.bankCode).toBe(67)
+		expect(res.commercial).toBe(1)
 	})
 })

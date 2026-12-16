@@ -1,6 +1,7 @@
 import type { HttpClient } from '../core/http.js'
+import { assertAmount } from '../core/validate-amounts.js'
 import { buildQueryString } from '../lib/query-string.js'
-import type { ResponseBaseV2, ResponseV2 } from '../types/common/v2.js'
+import type { ResponseDataV2 } from '../types/common/v2.js'
 import type {
 	IyzilinkCreateOrUpdateData,
 	IyzilinkCreateRequest,
@@ -33,13 +34,18 @@ export class IyzilinkResource {
 	 *   currencyCode: 'TRY',
 	 *   encodedImageFile: 'iVBORw0KGgo...', // base64 PNG
 	 * })
-	 * if (res.status === 'success') {
-	 *   console.log(res.data.url) // shareable payment link
-	 * }
+	 * console.log(res.url) // shareable payment link
 	 * ```
+	 *
+	 * @see {@link https://docs.iyzico.com/urunler/iyzico-link/iyzico-link-api#post-v2-iyzilink-products | iyzico Link API}
 	 */
-	async create(request: IyzilinkCreateRequest): Promise<ResponseV2<IyzilinkCreateOrUpdateData>> {
-		return this.http.post('/v2/iyzilink/products', request)
+	async create(request: IyzilinkCreateRequest): Promise<IyzilinkCreateOrUpdateData> {
+		assertAmount('price', request.price)
+		const { data } = await this.http.post<ResponseDataV2<IyzilinkCreateOrUpdateData>>(
+			'/v2/iyzilink/products',
+			request,
+		)
+		return data
 	}
 
 	/**
@@ -56,9 +62,16 @@ export class IyzilinkResource {
 	 *   currencyCode: 'TRY',
 	 * })
 	 * ```
+	 *
+	 * @see {@link https://docs.iyzico.com/urunler/iyzico-link/iyzico-link-api#post-v2-iyzilink-fast-link-products | iyzico Link API}
 	 */
-	async createFastLink(request: IyzilinkFastLinkCreateRequest): Promise<ResponseV2<IyzilinkCreateOrUpdateData>> {
-		return this.http.post('/v2/iyzilink/fast-link/products', request)
+	async createFastLink(request: IyzilinkFastLinkCreateRequest): Promise<IyzilinkCreateOrUpdateData> {
+		assertAmount('price', request.price)
+		const { data } = await this.http.post<ResponseDataV2<IyzilinkCreateOrUpdateData>>(
+			'/v2/iyzilink/fast-link/products',
+			request,
+		)
+		return data
 	}
 
 	/**
@@ -67,14 +80,17 @@ export class IyzilinkResource {
 	 * @example
 	 * ```ts
 	 * const res = await iyzipay.iyzilink.list({ page: 1, count: 10 })
-	 * if (res.status === 'success') {
-	 *   console.log(res.data.totalCount)
-	 *   res.data.items.forEach(p => console.log(p.name, p.url))
-	 * }
+	 * console.log(res.totalCount)
+	 * res.items.forEach(p => console.log(p.name, p.url))
 	 * ```
+	 *
+	 * @see {@link https://docs.iyzico.com/urunler/iyzico-link/iyzico-link-api#get-v2-iyzilink-products | iyzico Link API}
 	 */
-	async list(params?: IyzilinkListParams): Promise<ResponseV2<IyzilinkListData>> {
-		return this.http.get(`/v2/iyzilink/products${buildQueryString(params)}`)
+	async list(params?: IyzilinkListParams): Promise<IyzilinkListData> {
+		const { data } = await this.http.get<ResponseDataV2<IyzilinkListData>>(
+			`/v2/iyzilink/products${buildQueryString(params)}`,
+		)
+		return data
 	}
 
 	/**
@@ -83,13 +99,16 @@ export class IyzilinkResource {
 	 * @example
 	 * ```ts
 	 * const res = await iyzipay.iyzilink.retrieve('product-token-123')
-	 * if (res.status === 'success') {
-	 *   console.log(res.data.name, res.data.price)
-	 * }
+	 * console.log(res.name, res.price)
 	 * ```
+	 *
+	 * @see {@link https://docs.iyzico.com/urunler/iyzico-link/iyzico-link-api#get-v2-iyzilink-products-token | iyzico Link API}
 	 */
-	async retrieve(token: string, params?: IyzilinkQueryParams): Promise<ResponseV2<IyzilinkProduct>> {
-		return this.http.get(`/v2/iyzilink/products/${token}${buildQueryString(params)}`)
+	async retrieve(token: string, params?: IyzilinkQueryParams): Promise<IyzilinkProduct> {
+		const { data } = await this.http.get<ResponseDataV2<IyzilinkProduct>>(
+			`/v2/iyzilink/products/${token}${buildQueryString(params)}`,
+		)
+		return data
 	}
 
 	/**
@@ -104,9 +123,16 @@ export class IyzilinkResource {
 	 *   currencyCode: 'TRY',
 	 * })
 	 * ```
+	 *
+	 * @see {@link https://docs.iyzico.com/urunler/iyzico-link/iyzico-link-api#put-v2-iyzilink-products-token | iyzico Link API}
 	 */
-	async update(token: string, request: IyzilinkUpdateRequest): Promise<ResponseV2<IyzilinkCreateOrUpdateData>> {
-		return this.http.put(`/v2/iyzilink/products/${token}`, request)
+	async update(token: string, request: IyzilinkUpdateRequest): Promise<IyzilinkCreateOrUpdateData> {
+		assertAmount('price', request.price)
+		const { data } = await this.http.put<ResponseDataV2<IyzilinkCreateOrUpdateData>>(
+			`/v2/iyzilink/products/${token}`,
+			request,
+		)
+		return data
 	}
 
 	/**
@@ -116,13 +142,11 @@ export class IyzilinkResource {
 	 * ```ts
 	 * await iyzipay.iyzilink.updateStatus('product-token-123', 'PASSIVE')
 	 * ```
+	 *
+	 * @see {@link https://docs.iyzico.com/urunler/iyzico-link/iyzico-link-api#patch-v2-iyzilink-products-token-status-status | iyzico Link API}
 	 */
-	async updateStatus(
-		token: string,
-		status: IyzilinkProductStatus,
-		params?: IyzilinkQueryParams,
-	): Promise<ResponseBaseV2> {
-		return this.http.patch(`/v2/iyzilink/products/${token}/status/${status}${buildQueryString(params)}`)
+	async updateStatus(token: string, status: IyzilinkProductStatus, params?: IyzilinkQueryParams): Promise<void> {
+		await this.http.patch(`/v2/iyzilink/products/${token}/status/${status}${buildQueryString(params)}`)
 	}
 
 	/**
@@ -132,8 +156,10 @@ export class IyzilinkResource {
 	 * ```ts
 	 * await iyzipay.iyzilink.delete('product-token-123')
 	 * ```
+	 *
+	 * @see {@link https://docs.iyzico.com/urunler/iyzico-link/iyzico-link-api#delete-v2-iyzilink-products-token | iyzico Link API}
 	 */
-	async delete(token: string, params?: IyzilinkQueryParams): Promise<ResponseBaseV2> {
-		return this.http.delete(`/v2/iyzilink/products/${token}${buildQueryString(params)}`)
+	async delete(token: string, params?: IyzilinkQueryParams): Promise<void> {
+		await this.http.delete(`/v2/iyzilink/products/${token}${buildQueryString(params)}`)
 	}
 }

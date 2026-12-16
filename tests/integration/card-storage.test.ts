@@ -1,14 +1,24 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFailed, onTestFinished } from 'vitest'
 import { Iyzipay } from '../../src/client.js'
 import { buildCardStorageCard, randomId, SANDBOX_OPTIONS } from '../helpers.js'
+import { expectApiError } from '../test-utils.js'
 
 const sandbox = new Iyzipay(SANDBOX_OPTIONS)
+
+type StoredCard = { cardUserKey: string; cardToken: string }
+
+/** Deletes `card` from the sandbox when the current test ends, whether it passed or failed. */
+function deleteAfterTest(card: StoredCard) {
+	onTestFinished(async () => {
+		await sandbox.cardStorage.delete({ cardUserKey: card.cardUserKey, cardToken: card.cardToken })
+	})
+}
 
 // ═══════════════════════════════════════════════════════════════
 //  Card Storage — full lifecycle (create → list → delete)
 // ═══════════════════════════════════════════════════════════════
 
-describe('cardStorage', () => {
+describe('cardStorage.create', () => {
 	it('should register a card for a new user, list it, then delete it', async () => {
 		// ── Create (new user) ────────────────────────────────
 		const createRes = await sandbox.cardStorage.create({
@@ -18,8 +28,12 @@ describe('cardStorage', () => {
 			card: buildCardStorageCard(),
 		})
 
-		expect(createRes.status).toBe('success')
-		if (createRes.status !== 'success') return
+		// The test deletes the card itself; this only runs if it fails first
+		onTestFailed(async () => {
+			await sandbox.cardStorage
+				.delete({ cardUserKey: createRes.cardUserKey, cardToken: createRes.cardToken })
+				.catch(() => {})
+		})
 
 		expect(createRes.cardUserKey).toBeTruthy()
 		expect(createRes.cardToken).toBeTruthy()
@@ -37,9 +51,6 @@ describe('cardStorage', () => {
 			cardUserKey,
 		})
 
-		expect(listRes.status).toBe('success')
-		if (listRes.status !== 'success') return
-
 		expect(listRes.cardUserKey).toBe(cardUserKey)
 		expect(listRes.cardDetails.length).toBeGreaterThanOrEqual(1)
 
@@ -49,14 +60,14 @@ describe('cardStorage', () => {
 		expect(storedCard!.lastFourDigits).toBe('0008')
 
 		// ── Delete ───────────────────────────────────────────
-		const deleteRes = await sandbox.cardStorage.delete({
-			locale: 'tr',
-			conversationId: randomId(),
-			cardUserKey,
-			cardToken,
-		})
-
-		expect(deleteRes.status).toBe('success')
+		await expect(
+			sandbox.cardStorage.delete({
+				locale: 'tr',
+				conversationId: randomId(),
+				cardUserKey,
+				cardToken,
+			}),
+		).resolves.toMatchObject({ status: 'success' })
 	})
 
 	it('should add a second card to an existing user', async () => {
@@ -68,9 +79,7 @@ describe('cardStorage', () => {
 			card: buildCardStorageCard(),
 		})
 
-		expect(firstRes.status).toBe('success')
-		if (firstRes.status !== 'success') return
-
+		deleteAfterTest(firstRes)
 		const { cardUserKey } = firstRes
 
 		// Add a second card (existing user)
@@ -86,8 +95,7 @@ describe('cardStorage', () => {
 			}),
 		})
 
-		expect(secondRes.status).toBe('success')
-		if (secondRes.status !== 'success') return
+		deleteAfterTest(secondRes)
 
 		expect(secondRes.cardUserKey).toBe(cardUserKey)
 		expect(secondRes.cardToken).toBeTruthy()
@@ -100,14 +108,7 @@ describe('cardStorage', () => {
 			cardUserKey,
 		})
 
-		expect(listRes.status).toBe('success')
-		if (listRes.status !== 'success') return
-
 		expect(listRes.cardDetails.length).toBeGreaterThanOrEqual(2)
-
-		// Cleanup
-		await sandbox.cardStorage.delete({ cardUserKey, cardToken: firstRes.cardToken })
-		await sandbox.cardStorage.delete({ cardUserKey, cardToken: secondRes.cardToken })
 	})
 
 	it('should forward externalId on create', async () => {
@@ -121,25 +122,26 @@ describe('cardStorage', () => {
 			card: buildCardStorageCard(),
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status !== 'success') return
+		deleteAfterTest(res)
 
 		expect(res.externalId).toBe(externalId)
-
-		// Cleanup
-		await sandbox.cardStorage.delete({ cardUserKey: res.cardUserKey, cardToken: res.cardToken })
 	})
+})
 
+describe('cardStorage.list', () => {
 	it('should fail to list with an invalid cardUserKey', async () => {
-		const res = await sandbox.cardStorage.list({
-			locale: 'tr',
-			conversationId: randomId(),
-			cardUserKey: 'invalid-key',
-		})
-
-		expect(res.status).toBe('failure')
+		const res = await expectApiError(
+			sandbox.cardStorage.list({
+				locale: 'tr',
+				conversationId: randomId(),
+				cardUserKey: 'invalid-key',
+			}),
+		)
+		expect(res.errorCode).toBeTruthy()
 	})
+})
 
+describe('cardStorage.delete', () => {
 	it('should fail to delete with an invalid cardToken', async () => {
 		// Create a card to get a valid cardUserKey
 		const createRes = await sandbox.cardStorage.create({
@@ -148,18 +150,14 @@ describe('cardStorage', () => {
 			email: `test-${randomId()}@example.com`,
 			card: buildCardStorageCard(),
 		})
+		deleteAfterTest(createRes)
 
-		expect(createRes.status).toBe('success')
-		if (createRes.status !== 'success') return
-
-		const deleteRes = await sandbox.cardStorage.delete({
-			cardUserKey: createRes.cardUserKey,
-			cardToken: 'invalid-token',
-		})
-
-		expect(deleteRes.status).toBe('failure')
-
-		// Cleanup the real card
-		await sandbox.cardStorage.delete({ cardUserKey: createRes.cardUserKey, cardToken: createRes.cardToken })
+		const deleteRes = await expectApiError(
+			sandbox.cardStorage.delete({
+				cardUserKey: createRes.cardUserKey,
+				cardToken: 'invalid-token',
+			}),
+		)
+		expect(deleteRes.errorCode).toBeTruthy()
 	})
 })

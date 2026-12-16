@@ -1,7 +1,8 @@
 import type { Locale } from './enum.js'
 
-// ─── V2 Generic Response Wrappers ──────────────────────────────
-// Shared across all V2 endpoints (subscription, iyzilink, etc.)
+// ─── V2 response envelopes ─────────────────────────────────────
+// The wire shapes of V2 endpoints (subscription, iyzilink). Methods unwrap `data`,
+// and failures throw IyzipayApiError, so callers rarely need these.
 
 /** Base response shape for V2 API endpoints */
 export interface ResponseBaseV2 {
@@ -31,9 +32,6 @@ export interface ResponseDataV2<T> extends ResponseBaseV2 {
 	data: T
 }
 
-/** Discriminated union: success wraps `T` in `data`, failure returns error fields */
-export type ResponseV2<T> = ResponseDataV2<T> | ResponseErrorV2
-
 /** Paginated data envelope used by V2 list/search endpoints */
 export interface ResponsePaginatedDataV2<T> {
 	/** Total number of records matching the query */
@@ -45,6 +43,3 @@ export interface ResponsePaginatedDataV2<T> {
 	/** Records on this page */
 	items: T[]
 }
-
-/** Discriminated union for paginated V2 list endpoints */
-export type ResponsePaginatedV2<T> = ResponseDataV2<ResponsePaginatedDataV2<T>> | ResponseErrorV2

@@ -78,11 +78,18 @@ export interface SubscriptionCardUpdateRequest extends BaseRequest {
 	subscriptionReferenceCode?: string
 }
 
+/** Request to update the card of one subscription via the Checkout Form */
+export interface SubscriptionCardUpdateWithSubscriptionRequest extends BaseRequest {
+	/** Callback URL where the update result will be posted */
+	callbackUrl: string
+	/** Reference code of the subscription whose card will be updated */
+	subscriptionReferenceCode: string
+}
+
 // ─── Search params ──────────────────────────────────────────────
 
 /** Query parameters for searching/filtering subscriptions */
 export interface SubscriptionSearchParams {
-	[key: string]: unknown
 	/** Filter by subscription reference code */
 	subscriptionReferenceCode?: string
 	/** Filter by customer reference code */
@@ -119,16 +126,16 @@ export interface SubscriptionInitializeData {
 	subscriptionStatus: SubscriptionInitialStatus
 	/** Trial period in days (from the plan) */
 	trialDays: number
-	/** Trial start time (epoch ms) — always present, 0 when no trial */
-	trialStartDate: number
-	/** Trial end time (epoch ms) — always present, 0 when no trial */
-	trialEndDate: number
+	/** Trial start time (epoch ms). Absent when the plan has no trial. */
+	trialStartDate?: number
+	/** Trial end time (epoch ms). Absent when the plan has no trial. */
+	trialEndDate?: number
 	/** Subscription creation time (epoch ms) */
 	createdDate: number
 	/** Subscription start time (epoch ms) */
 	startDate: number
-	/** Subscription end time (epoch ms) */
-	endDate: number
+	/** Subscription end time (epoch ms). Absent when the plan renews until canceled. */
+	endDate?: number
 }
 
 /** Response data from Checkout Form initialization */
@@ -187,16 +194,16 @@ export interface SubscriptionDetailItem {
 	subscriptionStatus: SubscriptionStatus
 	/** Trial period in days */
 	trialDays: number
-	/** Trial start time (epoch ms) — always present, 0 when no trial */
-	trialStartDate: number
-	/** Trial end time (epoch ms) — always present, 0 when no trial */
-	trialEndDate: number
+	/** Trial start time (epoch ms). Absent when the plan has no trial. */
+	trialStartDate?: number
+	/** Trial end time (epoch ms). Absent when the plan has no trial. */
+	trialEndDate?: number
 	/** Subscription creation time (epoch ms) */
 	createdDate: number
 	/** Subscription start time (epoch ms) */
 	startDate: number
-	/** Subscription end time (epoch ms) */
-	endDate: number
+	/** Subscription end time (epoch ms). Absent when the plan renews until canceled. */
+	endDate?: number
 	/** Billing periods (orders) within this subscription */
 	orders: SubscriptionOrder[]
 }

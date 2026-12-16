@@ -1,3 +1,19 @@
+import type { BaseRequest } from './common/api.js'
+
+// ─── Webhook URL update ─────────────────────────────────────────
+
+/** Request to set the merchant's webhook (notification) URL */
+export interface WebhookUrlUpdateRequest extends BaseRequest {
+	/** HTTPS URL that iyzico will POST webhook notifications to */
+	webhookUrl: string
+}
+
+/** Success payload of the webhook URL update */
+export interface WebhookUrlUpdateResponse {
+	/** Result of the update, `'UPDATED'` on success */
+	merchantNotificationUpdateStatus: 'UPDATED' | (string & {})
+}
+
 // ─── Event types ────────────────────────────────────────────────
 
 /** Known webhook event types for direct and HPP payment webhooks */

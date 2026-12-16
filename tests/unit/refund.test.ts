@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createMockClient, mockErrorResponse, mockSuccessResponse } from '../test-utils.js'
+import { createMockClient, mockErrorResponse, mockSuccessResponse, expectApiError } from '../test-utils.js'
 
 // ─── Mock Response Factories ─────────────────────────────────
 
@@ -57,12 +57,9 @@ describe('refund.create', () => {
 			price: '0.3',
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.paymentId).toBe('12345678')
-			expect(res.paymentTransactionId).toBe('PT-001')
-			expect(res.price).toBe(0.3)
-		}
+		expect(res.paymentId).toBe('12345678')
+		expect(res.paymentTransactionId).toBe('PT-001')
+		expect(res.price).toBe(0.3)
 	})
 
 	it('should forward currency when provided', async () => {
@@ -77,19 +74,18 @@ describe('refund.create', () => {
 		expect(lastBody().currency).toBe('TRY')
 	})
 
-	it('should return error response on failure', async () => {
+	it('should throw IyzipayApiError on failure', async () => {
 		const { client } = createMockClient(
 			mockErrorResponse({ errorCode: '5118', errorMessage: 'Refund amount is more than refundable amount' }),
 		)
-		const res = await client.refund.create({
-			paymentTransactionId: 'PT-001',
-			price: '999.99',
-		})
+		const res = await expectApiError(
+			client.refund.create({
+				paymentTransactionId: 'PT-001',
+				price: '999.99',
+			}),
+		)
 
-		expect(res.status).toBe('failure')
-		if (res.status === 'failure') {
-			expect(res.errorCode).toBe('5118')
-		}
+		expect(res.errorCode).toBe('5118')
 	})
 })
 
@@ -121,11 +117,8 @@ describe('refund.createAmountBased', () => {
 			price: '1.0',
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.paymentId).toBe('12345678')
-			expect(res.price).toBe(1.0)
-		}
+		expect(res.paymentId).toBe('12345678')
+		expect(res.price).toBe(1.0)
 	})
 })
 

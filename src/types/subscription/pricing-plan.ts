@@ -35,7 +35,6 @@ export interface PricingPlanUpdateRequest extends BaseRequest {
 
 /** Pagination parameters for listing pricing plans */
 export interface PricingPlanListParams {
-	[key: string]: unknown
 	/** Page number to retrieve */
 	page?: number
 	/** Number of plans per page */
@@ -64,8 +63,8 @@ export interface PricingPlanData {
 	paymentIntervalCount: number
 	/** Subscription type (RECURRING) */
 	planPaymentType: PlanPaymentType
-	/** Total number of billing recurrences */
-	recurrenceCount: number
+	/** Total number of billing recurrences. Absent when the plan renews until canceled. */
+	recurrenceCount?: number
 	/** Free trial period in days */
 	trialPeriodDays: number
 	/** Plan status (e.g. ACTIVE) */

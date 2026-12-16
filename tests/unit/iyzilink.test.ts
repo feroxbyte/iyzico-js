@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createMockClient, mockDataResponse, mockErrorResponse, mockPaginatedResponse } from '../test-utils.js'
+import {
+	createMockClient,
+	mockDataResponse,
+	mockErrorResponse,
+	mockPaginatedResponse,
+	expectApiError,
+} from '../test-utils.js'
 
 // ─── Mock Response Factories ─────────────────────────────────
 
@@ -79,30 +85,28 @@ describe('iyzilink.create', () => {
 			encodedImageFile: 'iVBORw0KGgoAAAANSUhEUg==',
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.data.token).toBe('mock-token-123')
-			expect(res.data.url).toBeTruthy()
-			expect(res.data.imageUrl).toBeTruthy()
-		}
+		expect(res.token).toBe('mock-token-123')
+		expect(res.url).toBeTruthy()
+		expect(res.imageUrl).toBeTruthy()
 	})
 
-	it('should return error on failure', async () => {
-		const { client } = createMockClient(mockErrorResponse({ errorCode: '100004', errorMessage: 'Product not found' }))
+	it('should throw IyzipayApiError on failure', async () => {
+		const { client } = createMockClient(
+			mockErrorResponse({ errorCode: '100004', errorMessage: 'Product not found' }),
+		)
 
-		const res = await client.iyzilink.create({
-			name: 'Widget',
-			description: 'Desc',
-			price: '100.0',
-			currencyCode: 'TRY',
-			encodedImageFile: 'abc',
-		})
+		const res = await expectApiError(
+			client.iyzilink.create({
+				name: 'Widget',
+				description: 'Desc',
+				price: '100.0',
+				currencyCode: 'TRY',
+				encodedImageFile: 'abc',
+			}),
+		)
 
-		expect(res.status).toBe('failure')
-		if (res.status === 'failure') {
-			expect(res.errorCode).toBe('100004')
-			expect(res.errorMessage).toBeTruthy()
-		}
+		expect(res.errorCode).toBe('100004')
+		expect(res.errorMessage).toBeTruthy()
 	})
 })
 
@@ -153,12 +157,9 @@ describe('iyzilink.list', () => {
 
 		const res = await client.iyzilink.list()
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.data.totalCount).toBe(1)
-			expect(res.data.items).toHaveLength(1)
-			expect(res.data.items[0]!.name).toBe('Premium Widget')
-		}
+		expect(res.totalCount).toBe(1)
+		expect(res.items).toHaveLength(1)
+		expect(res.items[0]!.name).toBe('Premium Widget')
 	})
 })
 
@@ -191,12 +192,9 @@ describe('iyzilink.retrieve', () => {
 
 		const res = await client.iyzilink.retrieve('mock-token-123')
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.data.token).toBe('mock-token-123')
-			expect(res.data.name).toBe('Premium Widget')
-			expect(res.data.productType).toBe('IYZILINK')
-		}
+		expect(res.token).toBe('mock-token-123')
+		expect(res.name).toBe('Premium Widget')
+		expect(res.productType).toBe('IYZILINK')
 	})
 })
 
@@ -231,11 +229,8 @@ describe('iyzilink.update', () => {
 			currencyCode: 'TRY',
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.data.token).toBe('mock-token-123')
-			expect(res.data.url).toBeTruthy()
-		}
+		expect(res.token).toBe('mock-token-123')
+		expect(res.url).toBeTruthy()
 	})
 })
 
@@ -296,11 +291,9 @@ describe('iyzilink.delete', () => {
 		)
 	})
 
-	it('should return base success response', async () => {
+	it('should resolve with nothing on success', async () => {
 		const { client } = createMockClient(mockBaseSuccessResponse())
 
-		const res = await client.iyzilink.delete('mock-token-123')
-
-		expect(res.status).toBe('success')
+		await expect(client.iyzilink.delete('mock-token-123')).resolves.toBeUndefined()
 	})
 })
