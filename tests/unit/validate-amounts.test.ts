@@ -29,7 +29,8 @@ async function expectRejected(call: (client: Iyzipay) => Promise<unknown>, field
 	const error = await call(client).catch((e: unknown) => e)
 
 	expect(error).toBeInstanceOf(TypeError)
-	expect(error).toMatchObject({ message: expect.stringMatching(new RegExp(`^${field.replace(/[[\]]/g, '\\$&')} `)) })
+	// The message starts with the field name, e.g. "basketItems[1].price must be a decimal string …"
+	expect((error as TypeError).message.split(' ')[0]).toBe(field)
 	expect(requests).toHaveLength(0)
 }
 
