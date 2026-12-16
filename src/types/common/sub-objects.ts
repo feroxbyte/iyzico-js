@@ -1,3 +1,4 @@
+import type { Amount } from '../../lib/money.js'
 import type { ItemType } from './enum.js'
 
 /** Card details for a payment request */
@@ -90,7 +91,7 @@ export interface BasketItem {
 	/** Product ID @example "BI101" */
 	id: string
 	/** Product price @example "0.4" */
-	price: string
+	price: Amount
 	/** Product name @example "Binocular" */
 	name: string
 	/** Primary category @example "Collectibles" */
@@ -102,7 +103,7 @@ export interface BasketItem {
 	/** Sub-merchant key for the service provider. Not sent in the standard business model. Required only for marketplace model. @example "bzXH3+wgGQjzzlp5rKwnnacJVVM=" */
 	subMerchantKey?: string
 	/** Amount to be transferred to the sub-merchant. Not sent in the standard business model. Required only for marketplace model. @example "1" */
-	subMerchantPrice?: string
+	subMerchantPrice?: Amount
 	/** Withholding tax amount. Marketplace can deduct this from the sub-merchant payout. Recorded for informational purposes; iyzico does not calculate it. */
 	withholdingTax?: string
 }

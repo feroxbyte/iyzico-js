@@ -23,7 +23,6 @@ export interface SubscriptionProductUpdateRequest extends BaseRequest {
 
 /** Pagination parameters for listing subscription products */
 export interface SubscriptionProductListParams {
-	[key: string]: unknown
 	/** Page number to retrieve */
 	page?: number
 	/** Number of products per page */
@@ -36,8 +35,8 @@ export interface SubscriptionProductListParams {
 export interface SubscriptionProductData {
 	/** Unique reference code of the product */
 	referenceCode: string
-	/** Product creation date (`YYYY-MM-DD hh:mm:ss`) */
-	createdDate: string
+	/** Product creation time (epoch ms) */
+	createdDate: number
 	/** Product name */
 	name: string
 	/** Product description */

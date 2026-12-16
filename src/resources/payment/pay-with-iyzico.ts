@@ -1,4 +1,5 @@
 import type { HttpClient } from '../../core/http.js'
+import { assertPaymentAmounts } from '../../core/validate-amounts.js'
 import type { ApiResponse } from '../../types/common/api.js'
 import type {
 	PayWithIyzicoInitializeRequest,
@@ -33,6 +34,7 @@ export class PayWithIyzicoResource {
 	 * @see {@link https://docs.iyzico.com/odeme-metotlari/iyzico-ile-ode/pwi-entegrasyonu/pwi-baslatma | PWI Başlatma}
 	 */
 	async initialize(request: PayWithIyzicoInitializeRequest): Promise<ApiResponse<PayWithIyzicoInitializeResponse>> {
+		assertPaymentAmounts(request)
 		return this.http.post('/payment/pay-with-iyzico/initialize', request)
 	}
 

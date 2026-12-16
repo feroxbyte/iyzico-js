@@ -6,7 +6,9 @@
 		"declarationMap": false,
 		"sourceMap": false,
 		"noUnusedLocals": false,
-		"noUnusedParameters": false
+		"noUnusedParameters": false,
+		"lib": ["ES2023", "DOM", "DOM.Iterable"],
+		"types": ["node"]
 	},
 	"include": ["src", "tests"]
 }

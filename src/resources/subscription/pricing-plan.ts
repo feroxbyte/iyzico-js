@@ -1,6 +1,7 @@
 import type { HttpClient } from '../../core/http.js'
 import { buildQueryString } from '../../lib/query-string.js'
-import type { ResponseBaseV2, ResponsePaginatedV2, ResponseV2 } from '../../types/common/v2.js'
+import type { BaseRequest } from '../../types/common/api.js'
+import type { ResponseDataV2, ResponsePaginatedDataV2 } from '../../types/common/v2.js'
 import type { PricingPlanData } from '../../types/subscription/index.js'
 import type {
 	PricingPlanCreateRequest,
@@ -34,8 +35,12 @@ export class SubscriptionPricingPlanResource {
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/odeme-plani#post-v2-subscription-products-productreferencecode-pricing-plans | Ödeme Planı Oluşturma }
 	 */
-	async create(productReferenceCode: string, request: PricingPlanCreateRequest): Promise<ResponseV2<PricingPlanData>> {
-		return this.http.post(`/v2/subscription/products/${productReferenceCode}/pricing-plans`, request)
+	async create(productReferenceCode: string, request: PricingPlanCreateRequest): Promise<PricingPlanData> {
+		const { data } = await this.http.post<ResponseDataV2<PricingPlanData>>(
+			`/v2/subscription/products/${productReferenceCode}/pricing-plans`,
+			request,
+		)
+		return data
 	}
 
 	/**
@@ -55,11 +60,12 @@ export class SubscriptionPricingPlanResource {
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/odeme-plani#post-v2-subscription-pricing-plans-pricingplanreferencecode | Ödeme Planı Güncelleme }
 	 */
-	async update(
-		pricingPlanReferenceCode: string,
-		request: PricingPlanUpdateRequest,
-	): Promise<ResponseV2<PricingPlanData>> {
-		return this.http.post(`/v2/subscription/pricing-plans/${pricingPlanReferenceCode}`, request)
+	async update(pricingPlanReferenceCode: string, request: PricingPlanUpdateRequest): Promise<PricingPlanData> {
+		const { data } = await this.http.post<ResponseDataV2<PricingPlanData>>(
+			`/v2/subscription/pricing-plans/${pricingPlanReferenceCode}`,
+			request,
+		)
+		return data
 	}
 
 	/**
@@ -72,15 +78,16 @@ export class SubscriptionPricingPlanResource {
 	 * @example
 	 * ```ts
 	 * const res = await iyzipay.subscription.pricingPlan.retrieve('plan-ref-001')
-	 * if (res.status === 'success') {
-	 *   console.log(res.data.price, res.data.paymentInterval)
-	 * }
+	 * console.log(res.price, res.paymentInterval)
 	 * ```
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/odeme-plani#get-v2-subscription-pricing-plans-pricingplanreferencecode | Ödeme Planı Detayı Alma }
 	 */
-	async retrieve(pricingPlanReferenceCode: string): Promise<ResponseV2<PricingPlanData>> {
-		return this.http.get(`/v2/subscription/pricing-plans/${pricingPlanReferenceCode}`)
+	async retrieve(pricingPlanReferenceCode: string): Promise<PricingPlanData> {
+		const { data } = await this.http.get<ResponseDataV2<PricingPlanData>>(
+			`/v2/subscription/pricing-plans/${pricingPlanReferenceCode}`,
+		)
+		return data
 	}
 
 	/**
@@ -96,9 +103,7 @@ export class SubscriptionPricingPlanResource {
 	 *   page: 1,
 	 *   count: 10,
 	 * })
-	 * if (res.status === 'success') {
-	 *   res.data.items.forEach(plan => console.log(plan.name, plan.price))
-	 * }
+	 * res.items.forEach(plan => console.log(plan.name, plan.price))
 	 * ```
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/odeme-plani#get-v2-subscription-products-productreferencecode-pricing-plans | Ödeme Planı Listeleme }
@@ -106,8 +111,11 @@ export class SubscriptionPricingPlanResource {
 	async list(
 		productReferenceCode: string,
 		params?: PricingPlanListParams,
-	): Promise<ResponsePaginatedV2<PricingPlanData>> {
-		return this.http.get(`/v2/subscription/products/${productReferenceCode}/pricing-plans${buildQueryString(params)}`)
+	): Promise<ResponsePaginatedDataV2<PricingPlanData>> {
+		const { data } = await this.http.get<ResponseDataV2<ResponsePaginatedDataV2<PricingPlanData>>>(
+			`/v2/subscription/products/${productReferenceCode}/pricing-plans${buildQueryString(params)}`,
+		)
+		return data
 	}
 
 	/**
@@ -117,6 +125,9 @@ export class SubscriptionPricingPlanResource {
 	 * A pricing plan can only be deleted if it has **no active subscriptions**.
 	 * Cancel all subscriptions linked to this plan before attempting deletion.
 	 *
+	 * Always sends a JSON body: iyzico's subscription service answers a body-less DELETE
+	 * with HTTP 404 "System error" and deletes nothing.
+	 *
 	 * @example
 	 * ```ts
 	 * await iyzipay.subscription.pricingPlan.delete('plan-ref-001')
@@ -124,7 +135,7 @@ export class SubscriptionPricingPlanResource {
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/odeme-plani#delete-v2-subscription-pricing-plans-pricingplanreferencecode | Ödeme Planı Silme }
 	 */
-	async delete(pricingPlanReferenceCode: string): Promise<ResponseBaseV2> {
-		return this.http.delete(`/v2/subscription/pricing-plans/${pricingPlanReferenceCode}`)
+	async delete(pricingPlanReferenceCode: string, request: BaseRequest = {}): Promise<void> {
+		await this.http.delete(`/v2/subscription/pricing-plans/${pricingPlanReferenceCode}`, request)
 	}
 }

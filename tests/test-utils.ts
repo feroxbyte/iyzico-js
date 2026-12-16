@@ -1,4 +1,7 @@
+import { expect } from 'vitest'
 import { Iyzipay } from '../src/client.js'
+import type { IyzipayOptions } from '../src/client.js'
+import { IyzipayApiError } from '../src/core/errors.js'
 import { SANDBOX_OPTIONS } from './helpers.js'
 
 // ─── Mock Client ─────────────────────────────────────────────
@@ -8,7 +11,15 @@ export interface CapturedRequest {
 	init: RequestInit | undefined
 }
 
-export function createMockClient(responseBody: Record<string, unknown>, statusCode = 200) {
+/**
+ * An Iyzipay client whose `fetch` records every request and answers with `responseBody`.
+ * `options` overrides `statusCode` and the client's `baseUrl` / `timeout`.
+ */
+export function createMockClient(
+	responseBody: Record<string, unknown> = { status: 'success' },
+	options: { statusCode?: number } & Partial<Pick<IyzipayOptions, 'baseUrl' | 'timeout'>> = {},
+) {
+	const { statusCode = 200, ...clientOptions } = options
 	const requests: CapturedRequest[] = []
 
 	const mockFetch: typeof globalThis.fetch = async (input, init) => {
@@ -20,16 +31,33 @@ export function createMockClient(responseBody: Record<string, unknown>, statusCo
 		})
 	}
 
-	const client = new Iyzipay({ ...SANDBOX_OPTIONS, fetch: mockFetch })
+	const client = new Iyzipay({ ...SANDBOX_OPTIONS, ...clientOptions, fetch: mockFetch })
+	const lastInit = () => requests.at(-1)!.init as RequestInit
 
 	return {
 		client,
 		requests,
 		lastUrl: () => requests.at(-1)!.url,
-		lastMethod: () => (requests.at(-1)!.init as RequestInit).method,
-		lastBody: () => JSON.parse(requests.at(-1)!.init!.body as string),
-		lastHasBody: () => requests.at(-1)!.init!.body != null,
+		lastInit,
+		lastHeaders: () => lastInit().headers as Record<string, string>,
+		lastMethod: () => lastInit().method,
+		lastBody: () => JSON.parse(lastInit().body as string),
+		lastHasBody: () => lastInit().body != null,
 	}
+}
+
+// ─── API errors ──────────────────────────────────────────────
+
+/** Awaits `call`, asserts it rejects with `IyzipayApiError`, and returns the error for further checks. */
+export async function expectApiError(call: Promise<unknown>): Promise<IyzipayApiError> {
+	const error = await call.then(
+		(value: unknown) => {
+			throw new Error(`expected IyzipayApiError, but the call resolved with ${JSON.stringify(value)}`)
+		},
+		(e: unknown) => e,
+	)
+	expect(error).toBeInstanceOf(IyzipayApiError)
+	return error as IyzipayApiError
 }
 
 // ─── Mock Response Factories ────────────────────────────────

@@ -1,4 +1,6 @@
 import type { HttpClient } from '../../core/http.js'
+import { assertAmount } from '../../core/validate-amounts.js'
+import { assertPaymentAmounts } from '../../core/validate-amounts.js'
 import type { ApiResponse } from '../../types/common/api.js'
 import type {
 	PaymentCreateRequest,
@@ -120,6 +122,7 @@ export class PaymentNamespace {
 	 * @see {@link https://docs.iyzico.com/ek-servisler/kart-saklama | Kart Saklama}
 	 */
 	async create(request: PaymentCreateRequest): Promise<ApiResponse<PaymentCreateResponse>> {
+		assertPaymentAmounts(request)
 		return this.http.post('/payment/auth', request)
 	}
 
@@ -163,6 +166,7 @@ export class PaymentNamespace {
 	 * @see {@link https://docs.iyzico.com/odeme-metotlari/on-provizyon/on-provizyon-entegrasyonu/provizyon-baslatma/non3d | Ön Provizyon Başlatma (Non-3DS)}
 	 */
 	async createPreAuth(request: PaymentPreAuthCreateRequest): Promise<ApiResponse<PaymentPreAuthCreateResponse>> {
+		assertPaymentAmounts(request)
 		return this.http.post('/payment/preauth', request)
 	}
 
@@ -187,6 +191,7 @@ export class PaymentNamespace {
 	 * @see {@link https://docs.iyzico.com/odeme-metotlari/on-provizyon/on-provizyon-entegrasyonu/provizyon-kapama | Provizyon Kapama}
 	 */
 	async createPostAuth(request: PaymentPostAuthCreateRequest): Promise<ApiResponse<PaymentPostAuthCreateResponse>> {
+		assertAmount('paidPrice', request.paidPrice)
 		return this.http.post('/payment/postauth', request)
 	}
 }

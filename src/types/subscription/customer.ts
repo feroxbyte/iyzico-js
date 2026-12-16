@@ -1,6 +1,10 @@
-import type { SubscriptionBillingAddress, SubscriptionShippingAddress } from './common.js'
+import type { BaseRequest } from '../common/api.js'
+import type { SubscriptionBillingAddress, SubscriptionCustomer, SubscriptionShippingAddress } from './common.js'
 
 // ─── Request types ──────────────────────────────────────────────
+
+/** Request to create a subscription customer (subscriber) without starting a subscription */
+export interface SubscriptionCustomerCreateRequest extends BaseRequest, SubscriptionCustomer {}
 
 /**
  * Request to update a subscription customer's information.
@@ -31,7 +35,6 @@ export interface SubscriptionCustomerUpdateRequest {
 
 /** Pagination parameters for listing subscription customers */
 export interface SubscriptionCustomerListParams {
-	[key: string]: unknown
 	/** Page number to retrieve */
 	page?: number
 	/** Number of customers per page */

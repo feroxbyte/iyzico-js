@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createMockClient, mockErrorResponse, mockSuccessResponse } from '../test-utils.js'
+import { createMockClient, mockErrorResponse, mockSuccessResponse, expectApiError } from '../test-utils.js'
 
 // ─── Mock Response Factories ─────────────────────────────────
 
@@ -52,25 +52,21 @@ describe('bin.check', () => {
 		const { client } = createMockClient(mockBinCheckResponse())
 		const res = await client.bin.check({ binNumber: '454671' })
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.binNumber).toBe('454671')
-			expect(res.cardType).toBe('CREDIT_CARD')
-			expect(res.cardAssociation).toBe('VISA')
-			expect(res.cardFamily).toBe('Maximum')
-			expect(res.bankName).toBe('İş Bankası')
-			expect(res.bankCode).toBe(64)
-			expect(res.commercial).toBe(0)
-		}
+		expect(res.binNumber).toBe('454671')
+		expect(res.cardType).toBe('CREDIT_CARD')
+		expect(res.cardAssociation).toBe('VISA')
+		expect(res.cardFamily).toBe('Maximum')
+		expect(res.bankName).toBe('İş Bankası')
+		expect(res.bankCode).toBe(64)
+		expect(res.commercial).toBe(0)
 	})
 
-	it('should return error response on failure', async () => {
-		const { client } = createMockClient(mockErrorResponse({ errorCode: '5004', errorMessage: 'Invalid BIN number' }))
-		const res = await client.bin.check({ binNumber: '000000' })
+	it('should throw IyzipayApiError on failure', async () => {
+		const { client } = createMockClient(
+			mockErrorResponse({ errorCode: '5004', errorMessage: 'Invalid BIN number' }),
+		)
+		const res = await expectApiError(client.bin.check({ binNumber: '000000' }))
 
-		expect(res.status).toBe('failure')
-		if (res.status === 'failure') {
-			expect(res.errorCode).toBe('5004')
-		}
+		expect(res.errorCode).toBe('5004')
 	})
 })

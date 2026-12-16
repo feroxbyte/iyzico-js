@@ -1,4 +1,5 @@
 import type { BaseRequest } from './common/api.js'
+import type { RefundReason } from './common/enum.js'
 
 // ─── Request types ───────────────────────────────────────────────
 
@@ -8,6 +9,10 @@ export interface CancelCreateRequest extends BaseRequest {
 	paymentId: string
 	/** IP address the request is sent from */
 	ip?: string
+	/** Why the payment is cancelled */
+	reason?: RefundReason
+	/** Free-text explanation, e.g. details of a fraud report */
+	description?: string
 }
 
 // ─── Response types ──────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import type { Amount } from '../../lib/money.js'
 import type { BaseRequest } from '../common/api.js'
 import type { CardAssociation, CardFamily, CardType, Currency, PaymentChannel, PaymentGroup } from '../common/enum.js'
 import type { Address, BasketItem, Buyer, PaymentCard, PaymentCardSaved } from '../common/sub-objects.js'
@@ -11,9 +12,9 @@ export type { Address, BasketItem, Buyer, PaymentCard, PaymentCardSaved }
 /** Request to create a new payment (auth or pre-auth) */
 export interface PaymentCreateRequest extends BaseRequest {
 	/** Amount to charge the card (includes commission, decimal string) */
-	paidPrice: string
+	paidPrice: Amount
 	/** Total basket price (decimal string, e.g. `'1.0'`) */
-	price: string
+	price: Amount
 	/**
 	 * Payment group for categorizing payments (used in reporting and settlement)
 	 * @default 'PRODUCT'
@@ -25,7 +26,7 @@ export interface PaymentCreateRequest extends BaseRequest {
 	 */
 	currency: Currency
 	/** Number of installments (if omitted, single payment (1) is applied.) */
-	installment?: 1 | 2 | 3 | 4 | 6 | 9 | 12
+	installment?: number
 	/** Merchant-assigned basket ID */
 	basketId?: string
 	/** Channel through which the payment is initiated */
@@ -58,8 +59,8 @@ export type PaymentPreAuthCreateRequest = PaymentCreateRequest
 export interface PaymentPostAuthCreateRequest extends BaseRequest {
 	/** Payment ID returned from the pre-authorization @example "24534657" */
 	paymentId: string
-	/** Final amount to charge from card @example "1" */
-	paidPrice: string
+	/** Final amount to charge from card @example "1.0" */
+	paidPrice: Amount
 	/** IP address of the client sending the request @example "85.34.78.112" */
 	ip?: string
 	/** Currency @example "TRY" */

@@ -6,7 +6,7 @@ import {
 	buildThreeDSRequest,
 	randomId,
 } from '../helpers.js'
-import { createMockClient, mockErrorResponse, mockSuccessResponse } from '../test-utils.js'
+import { createMockClient, mockErrorResponse, mockSuccessResponse, expectApiError } from '../test-utils.js'
 
 // ─── Mock Response Factories ─────────────────────────────────
 
@@ -123,29 +123,27 @@ describe('payment.create', () => {
 		const { client } = createMockClient(mockPaymentResponse())
 		const res = await client.payment.create(buildPaymentRequest())
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.paymentId).toBe('12345678')
-			expect(res.fraudStatus).toBe(1)
-			expect(res.cardType).toBe('CREDIT_CARD')
-			expect(res.cardAssociation).toBe('MASTER_CARD')
-			expect(res.itemTransactions).toHaveLength(1)
-			expect(res.itemTransactions[0]!.paymentTransactionId).toBe('PT-001')
-		}
+		expect(res.paymentId).toBe('12345678')
+		expect(res.fraudStatus).toBe(1)
+		expect(res.cardType).toBe('CREDIT_CARD')
+		expect(res.cardAssociation).toBe('MASTER_CARD')
+		expect(res.itemTransactions).toHaveLength(1)
+		expect(res.itemTransactions[0]!.paymentTransactionId).toBe('PT-001')
 	})
 
-	it('should return error response on failure', async () => {
+	it('should throw IyzipayApiError on failure', async () => {
 		const { client } = createMockClient(
-			mockErrorResponse({ errorCode: '10051', errorMessage: 'Yetersiz bakiye', errorGroup: 'NOT_SUFFICIENT_FUNDS' }),
+			mockErrorResponse({
+				errorCode: '10051',
+				errorMessage: 'Yetersiz bakiye',
+				errorGroup: 'NOT_SUFFICIENT_FUNDS',
+			}),
 		)
-		const res = await client.payment.create(buildPaymentRequest())
+		const res = await expectApiError(client.payment.create(buildPaymentRequest()))
 
-		expect(res.status).toBe('failure')
-		if (res.status === 'failure') {
-			expect(res.errorCode).toBe('10051')
-			expect(res.errorMessage).toBe('Yetersiz bakiye')
-			expect(res.errorGroup).toBe('NOT_SUFFICIENT_FUNDS')
-		}
+		expect(res.errorCode).toBe('10051')
+		expect(res.errorMessage).toBe('Yetersiz bakiye')
+		expect(res.errorGroup).toBe('NOT_SUFFICIENT_FUNDS')
 	})
 
 	it('should pass installment count in request', async () => {
@@ -160,9 +158,7 @@ describe('payment.create', () => {
 		const res = await client.payment.create(buildPaymentRequest({ conversationId: convId }))
 
 		expect(lastBody().conversationId).toBe(convId)
-		if (res.status === 'success') {
-			expect(res.conversationId).toBe(convId)
-		}
+		expect(res.conversationId).toBe(convId)
 	})
 })
 
@@ -224,11 +220,9 @@ describe('payment.threeds.initialize', () => {
 		const { client } = createMockClient(mockThreeDSInitResponse())
 		const res = await client.payment.threeds.initialize(buildThreeDSRequest())
 
-		if (res.status === 'success') {
-			expect(res.threeDSHtmlContent).toBeTruthy()
-			const decoded = atob(res.threeDSHtmlContent)
-			expect(decoded).toContain('<html>')
-		}
+		expect(res.threeDSHtmlContent).toBeTruthy()
+		const decoded = atob(res.threeDSHtmlContent)
+		expect(decoded).toContain('<html>')
 	})
 })
 
@@ -240,7 +234,7 @@ describe('payment.threeds.initializePreAuth', () => {
 	})
 })
 
-describe('payment.threeds.create (v1)', () => {
+describe('payment.threeds.create', () => {
 	it('should POST to /payment/3dsecure/auth with paymentId', async () => {
 		const { client, lastUrl, lastBody } = createMockClient(mockPaymentResponse({ mdStatus: 1 }))
 		await client.payment.threeds.create({ paymentId: '3ds-payment-001' })
@@ -251,7 +245,10 @@ describe('payment.threeds.create (v1)', () => {
 
 	it('should forward conversationData when provided', async () => {
 		const { client, lastBody } = createMockClient(mockPaymentResponse({ mdStatus: 1 }))
-		await client.payment.threeds.create({ paymentId: '3ds-payment-001', conversationData: 'some-data-from-callback' })
+		await client.payment.threeds.create({
+			paymentId: '3ds-payment-001',
+			conversationData: 'some-data-from-callback',
+		})
 		expect(lastBody().conversationData).toBe('some-data-from-callback')
 	})
 })
@@ -294,11 +291,9 @@ describe('payment.checkoutForm.initialize', () => {
 		const { client } = createMockClient(mockCheckoutFormInitResponse())
 		const res = await client.payment.checkoutForm.initialize(buildCheckoutFormRequest())
 
-		if (res.status === 'success') {
-			expect(res.token).toBe('mock-cf-token-001')
-			expect(res.checkoutFormContent).toBeTruthy()
-			expect(res.paymentPageUrl).toContain('https://')
-		}
+		expect(res.token).toBe('mock-cf-token-001')
+		expect(res.checkoutFormContent).toBeTruthy()
+		expect(res.paymentPageUrl).toContain('https://')
 	})
 })
 
@@ -339,11 +334,9 @@ describe('payment.payWithIyzico.initialize', () => {
 		const { client } = createMockClient(mockPayWithIyzicoInitResponse())
 		const res = await client.payment.payWithIyzico.initialize(buildPayWithIyzicoRequest())
 
-		if (res.status === 'success') {
-			expect(res.token).toBe('mock-pwi-token-001')
-			expect(res.tokenExpireTime).toBe(1800)
-			expect(res.payWithIyzicoPageUrl).toContain('https://')
-		}
+		expect(res.token).toBe('mock-pwi-token-001')
+		expect(res.tokenExpireTime).toBe(1800)
+		expect(res.payWithIyzicoPageUrl).toContain('https://')
 	})
 })
 
@@ -363,7 +356,7 @@ describe('payment.payWithIyzico.retrieve', () => {
 //  Currencies & Payment Groups
 // ═══════════════════════════════════════════════════════════════
 
-describe('currencies', () => {
+describe('payment.create — currencies', () => {
 	for (const currency of ['TRY', 'USD', 'EUR', 'GBP'] as const) {
 		it(`should accept ${currency} currency`, async () => {
 			const { client, lastBody } = createMockClient(mockPaymentResponse({ currency }))
@@ -373,7 +366,7 @@ describe('currencies', () => {
 	}
 })
 
-describe('payment groups', () => {
+describe('payment.create — payment groups', () => {
 	for (const paymentGroup of ['PRODUCT', 'LISTING', 'SUBSCRIPTION'] as const) {
 		it(`should accept ${paymentGroup} payment group`, async () => {
 			const { client, lastBody } = createMockClient(mockPaymentResponse())

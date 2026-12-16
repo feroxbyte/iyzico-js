@@ -1,7 +1,7 @@
 import type { HttpClient } from '../../core/http.js'
 import { buildQueryString } from '../../lib/query-string.js'
 import type { ApiResponse } from '../../types/common/api.js'
-import type { ResponseBaseV2, ResponsePaginatedV2, ResponseV2 } from '../../types/common/v2.js'
+import type { ResponseDataV2, ResponsePaginatedDataV2 } from '../../types/common/v2.js'
 import type {
 	SubscriptionCardUpdateData,
 	SubscriptionCheckoutFormData,
@@ -11,6 +11,7 @@ import type {
 } from '../../types/subscription/index.js'
 import type {
 	SubscriptionCardUpdateRequest,
+	SubscriptionCardUpdateWithSubscriptionRequest,
 	SubscriptionCheckoutFormInitializeRequest,
 	SubscriptionInitializeRequest,
 	SubscriptionInitializeWithCustomerRequest,
@@ -99,8 +100,12 @@ export class SubscriptionNamespace {
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-islemleri#post-v2-subscription-initialize | Abonelik Başlatma (NON3D) }
 	 */
-	async initialize(request: SubscriptionInitializeRequest): Promise<ResponseV2<SubscriptionInitializeData>> {
-		return this.http.post('/v2/subscription/initialize', request)
+	async initialize(request: SubscriptionInitializeRequest): Promise<SubscriptionInitializeData> {
+		const { data } = await this.http.post<ResponseDataV2<SubscriptionInitializeData>>(
+			'/v2/subscription/initialize',
+			request,
+		)
+		return data
 	}
 
 	/**
@@ -124,8 +129,12 @@ export class SubscriptionNamespace {
 	 */
 	async initializeWithCustomer(
 		request: SubscriptionInitializeWithCustomerRequest,
-	): Promise<ResponseV2<SubscriptionInitializeData>> {
-		return this.http.post('/v2/subscription/initialize/with-customer', request)
+	): Promise<SubscriptionInitializeData> {
+		const { data } = await this.http.post<ResponseDataV2<SubscriptionInitializeData>>(
+			'/v2/subscription/initialize/with-customer',
+			request,
+		)
+		return data
 	}
 
 	/**
@@ -148,9 +157,7 @@ export class SubscriptionNamespace {
 	 *   subscriptionInitialStatus: 'ACTIVE',
 	 *   customer: { name: 'John', surname: 'Doe', email: 'john@example.com', ... },
 	 * })
-	 * if (res.status === 'success') {
-	 *   // Render res.checkoutFormContent in your page
-	 * }
+	 * // Render res.checkoutFormContent in your page
 	 * ```
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-islemleri#post-v2-subscription-checkoutform-initialize | Abonelik Başlatma (iyzico Ödeme Formu) }
@@ -173,16 +180,17 @@ export class SubscriptionNamespace {
 	 * ```ts
 	 * // In your callback handler:
 	 * const res = await iyzipay.subscription.retrieveCfResult('checkout-token-123')
-	 * if (res.status === 'success') {
-	 *   console.log(res.data.referenceCode) // new subscription ref
-	 *   console.log(res.data.customerReferenceCode)
-	 * }
+	 * console.log(res.referenceCode) // new subscription ref
+	 * console.log(res.customerReferenceCode)
 	 * ```
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-islemleri#get-v2-subscription-checkoutform-token | Abonelik Checkout Form Sorgulama }
 	 */
-	async retrieveCfResult(token: string): Promise<ResponseV2<SubscriptionInitializeData>> {
-		return this.http.get(`/v2/subscription/checkoutform/${token}`)
+	async retrieveCfResult(token: string): Promise<SubscriptionInitializeData> {
+		const { data } = await this.http.get<ResponseDataV2<SubscriptionInitializeData>>(
+			`/v2/subscription/checkoutform/${token}`,
+		)
+		return data
 	}
 
 	// ─── Subscription queries ───────────────────────────────────
@@ -198,16 +206,17 @@ export class SubscriptionNamespace {
 	 * @example
 	 * ```ts
 	 * const res = await iyzipay.subscription.retrieve('sub-ref-001')
-	 * if (res.status === 'success') {
-	 *   const sub = res.data.items[0]
-	 *   console.log(sub.subscriptionStatus, sub.orders.length)
-	 * }
+	 * const sub = res.items[0]
+	 * console.log(sub.subscriptionStatus, sub.orders.length)
 	 * ```
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-islemleri#get-v2-subscription-subscriptions-subscriptionreferencecode | Abonelik Detayı }
 	 */
-	async retrieve(subscriptionReferenceCode: string): Promise<ResponseV2<SubscriptionDetailItem>> {
-		return this.http.get(`/v2/subscription/subscriptions/${subscriptionReferenceCode}`)
+	async retrieve(subscriptionReferenceCode: string): Promise<SubscriptionDetailItem> {
+		const { data } = await this.http.get<ResponseDataV2<SubscriptionDetailItem>>(
+			`/v2/subscription/subscriptions/${subscriptionReferenceCode}`,
+		)
+		return data
 	}
 
 	/**
@@ -229,8 +238,11 @@ export class SubscriptionNamespace {
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-islemleri#get-v2-subscription-subscriptions | Abonelik Arama }
 	 */
-	async search(params?: SubscriptionSearchParams): Promise<ResponsePaginatedV2<SubscriptionDetailItem>> {
-		return this.http.get(`/v2/subscription/subscriptions${buildQueryString(params)}`)
+	async search(params?: SubscriptionSearchParams): Promise<ResponsePaginatedDataV2<SubscriptionDetailItem>> {
+		const { data } = await this.http.get<ResponseDataV2<ResponsePaginatedDataV2<SubscriptionDetailItem>>>(
+			`/v2/subscription/subscriptions${buildQueryString(params)}`,
+		)
+		return data
 	}
 
 	// ─── Subscription lifecycle ─────────────────────────────────
@@ -250,8 +262,8 @@ export class SubscriptionNamespace {
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-islemleri#post-v2-subscription-subscriptions-subscriptionreferencecode-activate | Abonelik Aktifleştirme }
 	 */
-	async activate(subscriptionReferenceCode: string): Promise<ResponseBaseV2> {
-		return this.http.post(`/v2/subscription/subscriptions/${subscriptionReferenceCode}/activate`)
+	async activate(subscriptionReferenceCode: string): Promise<void> {
+		await this.http.post(`/v2/subscription/subscriptions/${subscriptionReferenceCode}/activate`)
 	}
 
 	/**
@@ -269,8 +281,8 @@ export class SubscriptionNamespace {
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-islemleri#post-v2-subscription-subscriptions-subscriptionreferencecode-cancel | Abonelik İptali }
 	 */
-	async cancel(subscriptionReferenceCode: string): Promise<ResponseBaseV2> {
-		return this.http.post(`/v2/subscription/subscriptions/${subscriptionReferenceCode}/cancel`)
+	async cancel(subscriptionReferenceCode: string): Promise<void> {
+		await this.http.post(`/v2/subscription/subscriptions/${subscriptionReferenceCode}/cancel`)
 	}
 
 	/**
@@ -290,9 +302,7 @@ export class SubscriptionNamespace {
 	 *   newPricingPlanReferenceCode: 'plan-ref-002',
 	 *   upgradePeriod: 'NOW',
 	 * })
-	 * if (res.status === 'success') {
-	 *   console.log(res.data.referenceCode) // new subscription ref
-	 * }
+	 * console.log(res.referenceCode) // new subscription ref
 	 * ```
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-islemleri#post-v2-subscription-subscriptions-subscriptionreferencecode-upgrade | Abonelik Yükseltme }
@@ -300,8 +310,12 @@ export class SubscriptionNamespace {
 	async upgrade(
 		subscriptionReferenceCode: string,
 		request: SubscriptionUpgradeRequest,
-	): Promise<ResponseV2<SubscriptionUpgradeData>> {
-		return this.http.post(`/v2/subscription/subscriptions/${subscriptionReferenceCode}/upgrade`, request)
+	): Promise<SubscriptionUpgradeData> {
+		const { data } = await this.http.post<ResponseDataV2<SubscriptionUpgradeData>>(
+			`/v2/subscription/subscriptions/${subscriptionReferenceCode}/upgrade`,
+			request,
+		)
+		return data
 	}
 
 	/**
@@ -321,8 +335,8 @@ export class SubscriptionNamespace {
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-islemleri#post-v2-subscription-operation-retry | Abonelik Ödeme Tekrarlama }
 	 */
-	async retryPayment(request: SubscriptionRetryRequest): Promise<ResponseBaseV2> {
-		return this.http.post('/v2/subscription/operation/retry', request)
+	async retryPayment(request: SubscriptionRetryRequest): Promise<void> {
+		await this.http.post('/v2/subscription/operation/retry', request)
 	}
 
 	// ─── Card update ────────────────────────────────────────────
@@ -342,14 +356,38 @@ export class SubscriptionNamespace {
 	 *   callbackUrl: 'https://merchant.com/card-update',
 	 *   customerReferenceCode: 'cust-ref-001',
 	 * })
-	 * if (res.status === 'success') {
-	 *   // Render res.checkoutFormContent in your page
-	 * }
+	 * // Render res.checkoutFormContent in your page
 	 * ```
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-islemleri#post-v2-subscription-card-update-checkoutform-initialize | Abonelik Kart Güncelleme (Checkout Form) }
 	 */
-	async initializeCardUpdate(request: SubscriptionCardUpdateRequest): Promise<ApiResponse<SubscriptionCardUpdateData>> {
+	async initializeCardUpdate(
+		request: SubscriptionCardUpdateRequest,
+	): Promise<ApiResponse<SubscriptionCardUpdateData>> {
 		return this.http.post('/v2/subscription/card-update/checkoutform/initialize', request)
+	}
+
+	/**
+	 * Initialize a card update for one subscription via the iyzico Checkout Form.
+	 *
+	 * @remarks
+	 * Like {@link initializeCardUpdate}, but identifies the subscription instead of the customer,
+	 * so only that subscription's card changes.
+	 *
+	 * @example
+	 * ```ts
+	 * const res = await iyzipay.subscription.initializeCardUpdateWithSubscription({
+	 *   callbackUrl: 'https://merchant.com/card-update',
+	 *   subscriptionReferenceCode: 'sub-ref-001',
+	 * })
+	 * // Render res.checkoutFormContent in your page
+	 * ```
+	 *
+	 * Not in iyzico's public docs: verified against the sandbox only.
+	 */
+	async initializeCardUpdateWithSubscription(
+		request: SubscriptionCardUpdateWithSubscriptionRequest,
+	): Promise<ApiResponse<SubscriptionCardUpdateData>> {
+		return this.http.post('/v2/subscription/card-update/checkoutform/initialize/with-subscription', request)
 	}
 }

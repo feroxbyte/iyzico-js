@@ -16,7 +16,7 @@ const SECRET_KEY = 'sandbox-qaIiLIxhjMgx3LSKIVvp6j17NunHOFtD'
 //  Known test vector (from iyzico docs)
 // ═══════════════════════════════════════════════════════════════
 
-describe('known test vector', () => {
+describe('hmacSha256Hex — known payment signature', () => {
 	it('should produce the documented HMAC for a payment response', async () => {
 		// Params: paymentId:currency:basketId:conversationId:paidPrice:price
 		// Values: 22416032:TRY:basketId:conversationId:10.5:10.5

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateWebhookTestSignature, verifyWebhookSignature } from '../../src/lib/webhook.js'
 import type { WebhookDirectPayload, WebhookHppPayload, WebhookSubscriptionPayload } from '../../src/types/webhook.js'
+import { createMockClient, mockErrorResponse, mockSuccessResponse, expectApiError } from '../test-utils.js'
 
 const SECRET_KEY = 'sandbox-qaIiLIxhjMgx3LSKIVvp6j17NunHOFtD'
 
@@ -34,7 +35,7 @@ const MERCHANT_ID = 'merchant123'
 //  Direct webhook (Non-3DS / 3DS)
 // ═══════════════════════════════════════════════════════════════
 
-describe('direct webhook', () => {
+describe('verifyWebhookSignature — direct payload', () => {
 	it('should verify a valid signature', async () => {
 		const sig = await generateWebhookTestSignature(SECRET_KEY, directPayload)
 		const valid = await verifyWebhookSignature(SECRET_KEY, directPayload, sig)
@@ -55,7 +56,7 @@ describe('direct webhook', () => {
 //  HPP webhook (Checkout Form / Pay with iyzico)
 // ═══════════════════════════════════════════════════════════════
 
-describe('HPP webhook', () => {
+describe('verifyWebhookSignature — HPP payload', () => {
 	it('should verify a valid signature', async () => {
 		const sig = await generateWebhookTestSignature(SECRET_KEY, hppPayload)
 		const valid = await verifyWebhookSignature(SECRET_KEY, hppPayload, sig)
@@ -76,7 +77,7 @@ describe('HPP webhook', () => {
 //  Subscription webhook
 // ═══════════════════════════════════════════════════════════════
 
-describe('subscription webhook', () => {
+describe('verifyWebhookSignature — subscription payload', () => {
 	it('should verify a valid signature with merchantId', async () => {
 		const sig = await generateWebhookTestSignature(SECRET_KEY, subscriptionPayload, MERCHANT_ID)
 		const valid = await verifyWebhookSignature(SECRET_KEY, subscriptionPayload, sig, MERCHANT_ID)
@@ -100,7 +101,7 @@ describe('subscription webhook', () => {
 //  Auto-detection
 // ═══════════════════════════════════════════════════════════════
 
-describe('auto-detection', () => {
+describe('verifyWebhookSignature — payload detection', () => {
 	it('should detect direct format (no token, no subscriptionReferenceCode)', async () => {
 		const sig = await generateWebhookTestSignature(SECRET_KEY, directPayload)
 		expect(await verifyWebhookSignature(SECRET_KEY, directPayload, sig)).toBe(true)
@@ -125,7 +126,7 @@ describe('auto-detection', () => {
 //  Edge cases
 // ═══════════════════════════════════════════════════════════════
 
-describe('edge cases', () => {
+describe('verifyWebhookSignature + generateWebhookTestSignature — edge cases', () => {
 	it('should return false for empty signature', async () => {
 		const valid = await verifyWebhookSignature(SECRET_KEY, directPayload, '')
 		expect(valid).toBe(false)
@@ -141,7 +142,7 @@ describe('edge cases', () => {
 //  Round-trip: generate → verify
 // ═══════════════════════════════════════════════════════════════
 
-describe('round-trip', () => {
+describe('generateWebhookTestSignature + verifyWebhookSignature — round trip', () => {
 	it('should round-trip direct payload', async () => {
 		const sig = await generateWebhookTestSignature(SECRET_KEY, directPayload)
 		expect(await verifyWebhookSignature(SECRET_KEY, directPayload, sig)).toBe(true)
@@ -155,5 +156,42 @@ describe('round-trip', () => {
 	it('should round-trip subscription payload', async () => {
 		const sig = await generateWebhookTestSignature(SECRET_KEY, subscriptionPayload, MERCHANT_ID)
 		expect(await verifyWebhookSignature(SECRET_KEY, subscriptionPayload, sig, MERCHANT_ID)).toBe(true)
+	})
+})
+
+// ═══════════════════════════════════════════════════════════════
+//  webhook.updateUrl
+//  Unit-tested only: the shared sandbox account must not have its webhook URL changed.
+// ═══════════════════════════════════════════════════════════════
+
+describe('webhook.updateUrl', () => {
+	it('should POST the webhook URL to /payment/notification/update', async () => {
+		const { client, lastUrl, lastMethod, lastBody } = createMockClient(
+			mockSuccessResponse({ merchantNotificationUpdateStatus: 'UPDATED' }),
+		)
+
+		await client.webhook.updateUrl({
+			locale: 'tr',
+			conversationId: '1',
+			webhookUrl: 'https://shop.example.com/hook',
+		})
+
+		expect(lastUrl()).toBe('https://sandbox-api.iyzipay.com/payment/notification/update')
+		expect(lastMethod()).toBe('POST')
+		expect(lastBody()).toEqual({ locale: 'tr', conversationId: '1', webhookUrl: 'https://shop.example.com/hook' })
+	})
+
+	it('should return the update status on success', async () => {
+		const { client } = createMockClient(mockSuccessResponse({ merchantNotificationUpdateStatus: 'UPDATED' }))
+		const res = await client.webhook.updateUrl({ webhookUrl: 'https://shop.example.com/hook' })
+
+		expect(res.merchantNotificationUpdateStatus).toBe('UPDATED')
+	})
+
+	it('should throw IyzipayApiError on failure', async () => {
+		const { client } = createMockClient(mockErrorResponse({ errorCode: '1000', errorMessage: 'Invalid url' }))
+		const res = await expectApiError(client.webhook.updateUrl({ webhookUrl: 'not-a-url' }))
+
+		expect(res.errorCode).toBe('1000')
 	})
 })

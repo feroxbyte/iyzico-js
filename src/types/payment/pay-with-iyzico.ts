@@ -1,3 +1,4 @@
+import type { Amount } from '../../lib/money.js'
 import type { BaseRequest } from '../common/api.js'
 import type { Currency, PaymentChannel, PaymentGroup } from '../common/enum.js'
 import type { Address, BasketItem, Buyer } from '../common/sub-objects.js'
@@ -8,9 +9,9 @@ import type { PaymentCreateResponse } from './payment.js'
 /** Pay with iyzico (PWI) initialize request */
 export interface PayWithIyzicoInitializeRequest extends BaseRequest {
 	/** Total basket price (decimal string) */
-	price: string
+	price: Amount
 	/** Amount to charge (decimal string) */
-	paidPrice: string
+	paidPrice: Amount
 	/** Payment currency @default 'TRY' */
 	currency: Currency
 	/** Payment group @default 'PRODUCT' */

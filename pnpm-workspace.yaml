@@ -1,10 +1,2 @@
-onlyBuiltDependencies:
-  - '"'
-  - '['
-  - ']'
-  - a
-  - h
-  - lefthook
-  - p
-  - r
-  - s
+allowBuilds:
+  esbuild: false

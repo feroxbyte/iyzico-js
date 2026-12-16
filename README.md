@@ -1,7 +1,6 @@
 # iyzico-js
 
 [![CI](https://github.com/feroxbyte/iyzico-js/actions/workflows/ci.yml/badge.svg)](https://github.com/feroxbyte/iyzico-js/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/feroxbyte/iyzico-js/graph/badge.svg)](https://codecov.io/gh/feroxbyte/iyzico-js)
 [![npm version](https://img.shields.io/npm/v/iyzico-js)](https://www.npmjs.com/package/iyzico-js)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
@@ -18,7 +17,7 @@ Modern, fully-typed TypeScript client for the [iyzico](https://www.iyzico.com/) 
 
 | Runtime               | Minimum Version |
 | --------------------- | --------------- |
-| Node.js               | 20+             |
+| Node.js               | 22+             |
 | Deno                  | 1.0+            |
 | Bun                   | 1.0+            |
 | Cloudflare Workers    | Yes             |
@@ -88,7 +87,7 @@ const payment = await iyzipay.payment.create({
 	],
 });
 
-console.log(payment.status, payment.paymentId);
+console.log(payment.paymentId);
 ```
 
 ## Configuration
@@ -101,6 +100,56 @@ const iyzipay = new Iyzipay({
 	timeout: 30_000, // optional — request timeout in ms (default: 30 000)
 	fetch: customFetch, // optional — for testing, polyfills, or Workers
 });
+```
+
+If an option is missing or invalid (an empty key, a `baseUrl` that isn't an `http(s)` URL, a timeout that isn't a positive number), the constructor throws `IyzipayConfigError`.
+
+## Supported APIs
+
+| Namespace | Method | Description |
+| --- | --- | --- |
+| `payment` | `create`, `retrieve`, `createPreAuth`, `createPostAuth` | Non-3DS payments |
+| `payment.threeds` | `initialize`, `initializePreAuth`, `create`, `createV2` | 3D Secure flow |
+| `payment.checkoutForm` | `initialize`, `initializePreAuth`, `retrieve` | Hosted payment page |
+| `payment.payWithIyzico` | `initialize`, `retrieve` | iyzico wallet redirect |
+| `marketplace.subMerchant` | `create`, `update`, `retrieve`, `updatePayoutItem` | Sub-merchant management |
+| `marketplace.approval` | `approve`, `disapprove` | Payout approval |
+| `subscription` | `initialize`, `initializeWithCustomer`, `initializeWithCf`, `retrieveCfResult`, `retrieve`, `search`, `activate`, `cancel`, `upgrade`, `retryPayment`, `initializeCardUpdate`, `initializeCardUpdateWithSubscription` | Subscription lifecycle |
+| `subscription.product` | `create`, `update`, `retrieve`, `list`, `delete` | Subscription products |
+| `subscription.pricingPlan` | `create`, `update`, `retrieve`, `list`, `delete` | Pricing plans |
+| `subscription.customer` | `create`, `retrieve`, `update`, `list`, `delete` | Subscriber management |
+| `refund` | `create`, `createAmountBased`, `createChargedFromMerchant` | Refunds |
+| `cancel` | `create` | Same-day void |
+| `bin` | `check` | BIN lookup |
+| `installment` | `query` | Installment options |
+| `iyzilink` | `create`, `createFastLink`, `list`, `retrieve`, `update`, `updateStatus`, `delete` | Payment links |
+| `cardStorage` | `create`, `list`, `delete` | Stored cards |
+| `reporting` | `getPaymentDetails`, `getDailyTransactions`, `getScrollTransactions`, `getPayoutCompleted`, `getBouncedPayments` | Payment and settlement reporting |
+| `webhook` | `updateUrl` | Webhook URL setting |
+
+All request and response types are exported:
+
+```typescript
+import type { PaymentCreateRequest, PaymentCreateResponse, Buyer, PaymentCard } from "iyzico-js";
+```
+
+## Amounts
+
+Prices are decimal strings such as `"10.5"`, never JavaScript numbers, so nothing is lost to floating point. The `Amount` type accepts up to 8 decimal places. If you store prices in kuruş, convert them with `fromKurus` and `toKurus`:
+
+```typescript
+import { fromKurus, toAmount, toKurus } from "iyzico-js";
+
+fromKurus(1050); // "10.5"
+toKurus("10.5"); // 1050
+toAmount(item.paidPrice); // amounts in iyzico responses are numbers; this turns one into an Amount
+```
+
+Before sending a request, the client checks that every amount has this format and throws a `TypeError` naming the field if one doesn't (`"1,5"` or `"1e3"`, for example). It doesn't check business rules such as positive prices, basket totals or installment counts. iyzico checks those and rejects a broken request with an `IyzipayApiError`. If you build baskets from cart data, check that item prices add up to `price` in your own checkout code, where a mismatch can be traced to the cart. `toKurus` makes that sum exact:
+
+```typescript
+const total = basketItems.reduce((sum, item) => sum + toKurus(item.price), 0);
+if (total !== toKurus(price)) throw new Error("basket does not add up");
 ```
 
 ## Payment Flows
@@ -197,22 +246,30 @@ const result = await iyzipay.payment.payWithIyzico.retrieve({ locale: "tr", toke
 
 ### API Errors
 
-API errors are **never thrown** — they are returned in the response object. Check `result.status` to determine success or failure:
+A method resolves only when iyzico answers with `status: "success"`, so the result is always the data you asked for. When iyzico declines a request, the method throws `IyzipayApiError` with iyzico's error fields on it:
 
 ```typescript
-const result = await iyzipay.payment.create(request);
+import { IyzipayApiError } from "iyzico-js";
 
-if (result.status === "success") {
-	console.log(result.paymentId);
-} else {
-	console.log(result.errorCode); // e.g. '10051'
-	console.log(result.errorMessage); // e.g. 'Not sufficient funds'
+try {
+	const payment = await iyzipay.payment.create(request);
+	console.log(payment.paymentId);
+} catch (error) {
+	if (error instanceof IyzipayApiError) {
+		console.log(error.errorCode); // e.g. '10051'
+		console.log(error.errorMessage); // e.g. 'Not sufficient funds'
+		console.log(error.paymentId); // set when iyzico recorded the failed payment
+	}
 }
 ```
 
+The error also carries `errorGroup`, `conversationId`, the HTTP status (`httpStatus`), the request path (`path`) and the full body iyzico sent (`response`).
+
+V2 endpoints (subscriptions, iyzilink) wrap their payload in `data`. Their methods return that payload directly, so you write `product.referenceCode`, not `product.data.referenceCode`. Paginated methods return `{ items, totalCount, currentPage, pageCount }`.
+
 ### Transport Errors
 
-Network-level failures (timeouts, DNS errors, malformed responses) **are** thrown as typed error classes. Wrap calls in try/catch to handle them:
+Network-level failures (timeouts, DNS errors, malformed responses) throw their own error classes:
 
 ```typescript
 import {
@@ -237,7 +294,7 @@ try {
 }
 ```
 
-All three extend `IyzipayError`, so you can also catch them with a single `instanceof IyzipayError` check.
+These, `IyzipayApiError` and `IyzipayConfigError` all extend `IyzipayError`, so one `instanceof IyzipayError` check catches every failure from iyzico or the network. A malformed amount throws a plain `TypeError` before anything is sent, since it's a bug in the calling code.
 
 ## Response Signature Verification
 
@@ -248,10 +305,8 @@ import { verifyPaymentSignature } from "iyzico-js";
 
 const result = await iyzipay.payment.create(request);
 
-if (result.status === "success") {
-	const valid = await verifyPaymentSignature(secretKey, result);
-	if (!valid) throw new Error("Response signature mismatch");
-}
+const valid = await verifyPaymentSignature(secretKey, result);
+if (!valid) throw new Error("Response signature mismatch");
 ```
 
 Use the matching function for each endpoint:
@@ -318,6 +373,17 @@ const valid = await verifyWebhookSignature(secretKey, payload, signature);
 // valid === true
 ```
 
+### Setting the webhook URL
+
+iyzico sends every webhook for your merchant account to one URL. You can change it from code:
+
+```typescript
+const res = await iyzipay.webhook.updateUrl({
+	webhookUrl: "https://shop.example.com/iyzico/webhook",
+});
+// On success, res.merchantNotificationUpdateStatus is "UPDATED"
+```
+
 ## Marketplace
 
 The iyzico marketplace model lets platforms accept payments on behalf of multiple sellers (sub-merchants). Funds are split per basket item and held in escrow until the platform explicitly approves payout.
@@ -380,7 +446,7 @@ const product = await iyzipay.subscription.product.create({
 **2. Create a pricing plan** under that product:
 
 ```typescript
-const plan = await iyzipay.subscription.pricingPlan.create(product.data!.referenceCode, {
+const plan = await iyzipay.subscription.pricingPlan.create(product.referenceCode, {
 	locale: "tr",
 	name: "Monthly",
 	price: "49.90",
@@ -396,7 +462,7 @@ const plan = await iyzipay.subscription.pricingPlan.create(product.data!.referen
 // Direct (new customer + card details)
 const sub = await iyzipay.subscription.initialize({
 	locale: "tr",
-	pricingPlanReferenceCode: plan.data!.referenceCode,
+	pricingPlanReferenceCode: plan.referenceCode,
 	customer: { name: "John", surname: "Doe", email: "john@example.com", /* ... */ },
 	paymentCard: { cardHolderName: "John Doe", cardNumber: "5528790000000008", /* ... */ },
 });
@@ -409,55 +475,48 @@ Three initialization flows are available:
 
 Manage the lifecycle with `activate`, `cancel`, `upgrade`, `retryPayment`, and `search`.
 
-## Supported APIs
-
-| Namespace | Method | Description |
-| --- | --- | --- |
-| `payment` | `create`, `retrieve`, `createPreAuth`, `createPostAuth` | Non-3DS payments |
-| `payment.threeds` | `initialize`, `initializePreAuth`, `create`, `createV2` | 3D Secure flow |
-| `payment.checkoutForm` | `initialize`, `initializePreAuth`, `retrieve` | Hosted payment page |
-| `payment.payWithIyzico` | `initialize`, `retrieve` | iyzico wallet redirect |
-| `marketplace.subMerchant` | `create`, `update`, `retrieve`, `updatePayoutItem` | Sub-merchant management |
-| `marketplace.approval` | `approve`, `disapprove` | Payout approval |
-| `subscription` | `initialize`, `initializeWithCustomer`, `initializeWithCf`, `retrieveCfResult`, `retrieve`, `search`, `activate`, `cancel`, `upgrade`, `retryPayment`, `initializeCardUpdate` | Subscription lifecycle |
-| `subscription.product` | `create`, `update`, `retrieve`, `list`, `delete` | Subscription products |
-| `subscription.pricingPlan` | `create`, `update`, `retrieve`, `list`, `delete` | Pricing plans |
-| `subscription.customer` | `retrieve`, `update`, `list` | Subscriber management |
-| `refund` | `create`, `createAmountBased`, `createChargedFromMerchant` | Refunds |
-| `cancel` | `create` | Same-day void |
-| `bin` | `check` | BIN lookup |
-| `installment` | `query` | Installment options |
-| `iyzilink` | `create`, `createFastLink`, `list`, `retrieve`, `update`, `updateStatus`, `delete` | Payment links |
-| `cardStorage` | `create`, `list`, `delete` | Stored cards |
-| `reporting` | `getPaymentDetails`, `getDailyTransactions` | Payment reporting |
-
-All request and response types are exported:
+You can also create a subscriber before they choose a plan, then start the subscription with `initializeWithCustomer`:
 
 ```typescript
-import type { CreatePaymentRequest, Payment, Buyer, PaymentCard } from "iyzico-js";
+const customer = await iyzipay.subscription.customer.create({
+	locale: "tr",
+	name: "John",
+	surname: "Doe",
+	email: "john@example.com",
+	gsmNumber: "+905555555555",
+	identityNumber: "74300864791",
+	billingAddress: { contactName: "John Doe", city: "Istanbul", country: "Turkey", address: "..." },
+});
+// Later: iyzipay.subscription.customer.delete(customer.referenceCode)
 ```
 
-## Development
+To change a card, `initializeCardUpdate` takes a customer reference code and updates the card for that customer. `initializeCardUpdateWithSubscription` takes a subscription reference code and updates the card for that subscription only. Both return a checkout form for the customer to fill in.
 
-```bash
-pnpm install
-pnpm test
-pnpm build
-pnpm check
-pnpm lint
+## Reporting
+
+`getScrollTransactions` returns a day's transactions one page at a time. Each response includes a `lastId`. Send it back to get the next page:
+
+```typescript
+let lastId: string | undefined;
+do {
+	const res = await iyzipay.reporting.getScrollTransactions({ transactionDate: "2025-07-24", lastId });
+	for (const tx of res.transactions) {
+		// tx.transactionType is "PAYMENT", "CANCEL" or "REFUND"
+	}
+	lastId = res.transactions.length > 0 ? res.lastId : undefined;
+} while (lastId);
 ```
 
-## Testing
+The settlement reports take a date and time. `getPayoutCompleted` lists the payouts completed that day, and `getBouncedPayments` lists the bank transfers that bounced:
 
-You can run sandbox integration tests with:
-
-```bash
-pnpm test:integration
+```typescript
+const payouts = await iyzipay.reporting.getPayoutCompleted({ date: "2025-07-24 00:00:00" });
+const bounced = await iyzipay.reporting.getBouncedPayments({ date: "2025-07-24 00:00:00" });
 ```
 
-### Mock Test Cards
+## Sandbox test cards
 
-Test cards that simulate a successful payment:
+Use these cards against `https://sandbox-api.iyzipay.com`. Cards that simulate a successful payment:
 
 | Card Number      | Bank                  | Card Type            |
 | ---------------- | --------------------- | -------------------- |

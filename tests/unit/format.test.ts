@@ -1,3 +1,4 @@
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { formatPrice, stripTrailingZeros } from '../../src/lib/format.js'
 
@@ -84,5 +85,50 @@ describe('formatPrice', () => {
 
 	it('should handle many trailing zeros after dot', () => {
 		expect(formatPrice('1.000000')).toBe('1.0')
+	})
+})
+
+// ═══════════════════════════════════════════════════════════════
+//  formatPrice — properties (fast-check)
+// ═══════════════════════════════════════════════════════════════
+
+/** A decimal string as callers write it: optional sign, no leading zeros, any number of trailing zeros. */
+const decimalString = fc
+	.tuple(
+		fc.boolean(),
+		fc.stringMatching(/^(0|[1-9]\d{0,20})$/),
+		fc.option(fc.stringMatching(/^\d{0,12}$/), { nil: undefined }),
+	)
+	.map(([negative, int, frac]) => `${negative ? '-' : ''}${int}${frac === undefined ? '' : `.${frac}`}`)
+	.filter((s) => !s.endsWith('.'))
+
+/** Exact value of a decimal string as a BigInt scaled by 10^24, so no precision is lost. */
+function scaled(value: string): bigint {
+	const negative = value.startsWith('-')
+	const [int = '0', frac = ''] = value.replace('-', '').split('.')
+	const result = BigInt(int + frac.padEnd(24, '0'))
+	return negative ? -result : result
+}
+
+describe('formatPrice — properties', () => {
+	it('should never change the value', () => {
+		fc.assert(fc.property(decimalString, (input) => scaled(formatPrice(input)) === scaled(input)))
+	})
+
+	it('should always return a canonical decimal with at least one fractional digit', () => {
+		fc.assert(fc.property(decimalString, (input) => /^-?\d+\.(0|\d*[1-9])$/.test(formatPrice(input))))
+	})
+
+	it('should be idempotent', () => {
+		fc.assert(fc.property(decimalString, (input) => formatPrice(formatPrice(input)) === formatPrice(input)))
+	})
+
+	it('should agree with stripTrailingZeros, adding ".0" only when no decimals remain', () => {
+		fc.assert(
+			fc.property(decimalString, (input) => {
+				const stripped = stripTrailingZeros(input)
+				return formatPrice(input) === (stripped.includes('.') ? stripped : `${stripped}.0`)
+			}),
+		)
 	})
 })

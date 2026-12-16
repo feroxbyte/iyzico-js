@@ -143,7 +143,7 @@ export async function verifyCallbackSignature(
  *
  * @example
  * ```ts
- * const form = await iyzipay.payment.checkout.initialize(request)
+ * const form = await iyzipay.payment.checkoutForm.initialize(request)
  * const valid = await verifyFormInitSignature(secretKey, form)
  * ```
  */
@@ -170,7 +170,7 @@ export async function verifyFormInitSignature(
  *
  * @example
  * ```ts
- * const result = await iyzipay.payment.checkout.retrieve({ token })
+ * const result = await iyzipay.payment.checkoutForm.retrieve({ token })
  * const valid = await verifyFormRetrieveSignature(secretKey, result)
  * ```
  */

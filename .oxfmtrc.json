@@ -1,0 +1,10 @@
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"useTabs": true,
+	"printWidth": 120,
+	"singleQuote": true,
+	"semi": false,
+	"sortImports": { "newlinesBetween": false },
+	"sortPackageJson": false,
+	"ignorePatterns": ["dist/**", "coverage/**", "pnpm-lock.yaml", "**/*.md"]
+}

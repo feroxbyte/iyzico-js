@@ -1,3 +1,4 @@
+import type { Amount } from '../../lib/money.js'
 import type { BaseRequest } from '../common/api.js'
 import type { Currency } from '../common/enum.js'
 import type { PaymentCreateRequest, PaymentCreateResponse } from './payment.js'
@@ -26,7 +27,7 @@ export interface ThreeDSAuthV2Request extends BaseRequest {
 	/** Payment ID returned from the 3DS initialize call */
 	paymentId: string
 	/** Amount to charge — must match the `paidPrice` sent in the initialize step */
-	paidPrice: string
+	paidPrice: Amount
 	/** Basket ID — must match the `basketId` sent in the initialize step */
 	basketId: string
 	/** Currency — must match the `currency` sent in the initialize step */

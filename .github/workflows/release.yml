@@ -4,16 +4,19 @@ on:
   push:
     branches: [main]
 
+permissions: {}
+
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@v5.0.3
         id: release
         with:
           release-type: node
@@ -22,26 +25,25 @@ jobs:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
-      id-token: write
+      id-token: write # npm trusted publishing (OIDC)
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7.0.1
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
+      # pnpm version comes from packageManager in package.json
+      - uses: pnpm/action-setup@v6.1.1
 
-      - uses: actions/setup-node@v6
+      # No dependency cache when publishing: a poisoned cache must not reach the npm package
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 22
-          cache: pnpm
+          node-version: 26
+          package-manager-cache: false
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm test
 
-      - run: npm install -g npm@latest
+      # Node 26 ships npm 11, which supports trusted publishing
       - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ""

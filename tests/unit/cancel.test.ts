@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createMockClient, mockErrorResponse, mockSuccessResponse } from '../test-utils.js'
+import { createMockClient, mockErrorResponse, mockSuccessResponse, expectApiError } from '../test-utils.js'
 
 // ─── Mock Response Factories ─────────────────────────────────
 
@@ -42,25 +42,21 @@ describe('cancel.create', () => {
 			ip: '85.34.78.112',
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.paymentId).toBe('12345678')
-			expect(res.price).toBe(1.1)
-			expect(res.currency).toBe('TRY')
-		}
+		expect(res.paymentId).toBe('12345678')
+		expect(res.price).toBe(1.1)
+		expect(res.currency).toBe('TRY')
 	})
 
-	it('should return error response on failure', async () => {
+	it('should throw IyzipayApiError on failure', async () => {
 		const { client } = createMockClient(
 			mockErrorResponse({ errorCode: '5057', errorMessage: 'No suitable transaction found for cancellation' }),
 		)
-		const res = await client.cancel.create({
-			paymentId: 'invalid-id',
-		})
+		const res = await expectApiError(
+			client.cancel.create({
+				paymentId: 'invalid-id',
+			}),
+		)
 
-		expect(res.status).toBe('failure')
-		if (res.status === 'failure') {
-			expect(res.errorCode).toBe('5057')
-		}
+		expect(res.errorCode).toBe('5057')
 	})
 })

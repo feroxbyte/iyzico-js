@@ -1,4 +1,6 @@
 import type { HttpClient } from '../../core/http.js'
+import { assertAmount } from '../../core/validate-amounts.js'
+import { assertPaymentAmounts } from '../../core/validate-amounts.js'
 import type { ApiResponse } from '../../types/common/api.js'
 import type {
 	ThreeDSAuthRequest,
@@ -40,6 +42,7 @@ export class ThreeDSResource {
 	 * @see {@link https://docs.iyzico.com/odeme-metotlari/api/3ds/3ds-entegrasyonu/3ds-baslatma | 3DS Başlatma}
 	 */
 	async initialize(request: ThreeDSInitializeRequest): Promise<ApiResponse<ThreeDSInitializeResponse>> {
+		assertPaymentAmounts(request)
 		return this.http.post('/payment/3dsecure/initialize', request)
 	}
 
@@ -51,11 +54,18 @@ export class ThreeDSResource {
 	 * completes 3DS verification, finalize with `create()` / `createV2()`, then capture
 	 * later with `iyzipay.payment.createPostAuth()`.
 	 *
+	 * @example
+	 * ```ts
+	 * const init = await iyzipay.payment.threeds.initializePreAuth({ ...threeDSRequest })
+	 * 	// Render init.threeDSHtmlContent; capture later with payment.createPostAuth
+	 * ```
+	 *
 	 * @see {@link https://docs.iyzico.com/odeme-metotlari/on-provizyon/on-provizyon-entegrasyonu/provizyon-baslatma/non3d | Ön Provizyon Başlatma (3DS)}
 	 */
 	async initializePreAuth(
 		request: ThreeDSPreAuthInitializeRequest,
 	): Promise<ApiResponse<ThreeDSPreAuthInitializeResponse>> {
+		assertPaymentAmounts(request)
 		return this.http.post('/payment/3dsecure/initialize/preauth', request)
 	}
 
@@ -103,6 +113,7 @@ export class ThreeDSResource {
 	 * @see {@link https://docs.iyzico.com/odeme-metotlari/api/3ds/3ds-entegrasyonu/3ds-tamamlama | 3DS Tamamlama}
 	 */
 	async createV2(request: ThreeDSAuthV2Request): Promise<ApiResponse<ThreeDSAuthV2Response>> {
+		assertAmount('paidPrice', request.paidPrice)
 		return this.http.post('/payment/v2/3dsecure/auth', request)
 	}
 }

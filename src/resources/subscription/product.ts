@@ -1,6 +1,7 @@
 import type { HttpClient } from '../../core/http.js'
 import { buildQueryString } from '../../lib/query-string.js'
-import type { ResponseBaseV2, ResponsePaginatedV2, ResponseV2 } from '../../types/common/v2.js'
+import type { BaseRequest } from '../../types/common/api.js'
+import type { ResponseDataV2, ResponsePaginatedDataV2 } from '../../types/common/v2.js'
 import type { SubscriptionProductData } from '../../types/subscription/index.js'
 import type {
 	SubscriptionProductCreateRequest,
@@ -24,15 +25,17 @@ export class SubscriptionProductResource {
 	 *   name: 'Premium Magazine',
 	 *   description: 'Monthly premium content subscription',
 	 * })
-	 * if (res.status === 'success') {
-	 *   console.log(res.data.referenceCode) // product reference for pricing plans
-	 * }
+	 * console.log(res.referenceCode) // product reference for pricing plans
 	 * ```
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-urunu | iyzico Abonelik Ürünü}
 	 */
-	async create(request: SubscriptionProductCreateRequest): Promise<ResponseV2<SubscriptionProductData>> {
-		return this.http.post('/v2/subscription/products', request)
+	async create(request: SubscriptionProductCreateRequest): Promise<SubscriptionProductData> {
+		const { data } = await this.http.post<ResponseDataV2<SubscriptionProductData>>(
+			'/v2/subscription/products',
+			request,
+		)
+		return data
 	}
 
 	/**
@@ -55,8 +58,12 @@ export class SubscriptionProductResource {
 	async update(
 		productReferenceCode: string,
 		request: SubscriptionProductUpdateRequest,
-	): Promise<ResponseV2<SubscriptionProductData>> {
-		return this.http.post(`/v2/subscription/products/${productReferenceCode}`, request)
+	): Promise<SubscriptionProductData> {
+		const { data } = await this.http.post<ResponseDataV2<SubscriptionProductData>>(
+			`/v2/subscription/products/${productReferenceCode}`,
+			request,
+		)
+		return data
 	}
 
 	/**
@@ -68,15 +75,16 @@ export class SubscriptionProductResource {
 	 * @example
 	 * ```ts
 	 * const res = await iyzipay.subscription.product.retrieve('prod-ref-001')
-	 * if (res.status === 'success') {
-	 *   console.log(res.data.name, res.data.pricingPlans.length)
-	 * }
+	 * console.log(res.name, res.pricingPlans.length)
 	 * ```
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-urunu | iyzico Abonelik Ürünü}
 	 */
-	async retrieve(productReferenceCode: string): Promise<ResponseV2<SubscriptionProductData>> {
-		return this.http.get(`/v2/subscription/products/${productReferenceCode}`)
+	async retrieve(productReferenceCode: string): Promise<SubscriptionProductData> {
+		const { data } = await this.http.get<ResponseDataV2<SubscriptionProductData>>(
+			`/v2/subscription/products/${productReferenceCode}`,
+		)
+		return data
 	}
 
 	/**
@@ -89,16 +97,17 @@ export class SubscriptionProductResource {
 	 * @example
 	 * ```ts
 	 * const res = await iyzipay.subscription.product.list({ page: 1, count: 10 })
-	 * if (res.status === 'success') {
-	 *   console.log(res.data.totalCount)
-	 *   res.data.items.forEach(p => console.log(p.name))
-	 * }
+	 * console.log(res.totalCount)
+	 * res.items.forEach(p => console.log(p.name))
 	 * ```
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-urunu | iyzico Abonelik Ürünü}
 	 */
-	async list(params?: SubscriptionProductListParams): Promise<ResponsePaginatedV2<SubscriptionProductData>> {
-		return this.http.get(`/v2/subscription/products${buildQueryString(params)}`)
+	async list(params?: SubscriptionProductListParams): Promise<ResponsePaginatedDataV2<SubscriptionProductData>> {
+		const { data } = await this.http.get<ResponseDataV2<ResponsePaginatedDataV2<SubscriptionProductData>>>(
+			`/v2/subscription/products${buildQueryString(params)}`,
+		)
+		return data
 	}
 
 	/**
@@ -108,6 +117,9 @@ export class SubscriptionProductResource {
 	 * A product can only be deleted if it has **no pricing plans** linked to it.
 	 * Delete all plans first before removing the product.
 	 *
+	 * Always sends a JSON body: iyzico's subscription service answers a body-less DELETE
+	 * with HTTP 404 "System error" and deletes nothing.
+	 *
 	 * @example
 	 * ```ts
 	 * await iyzipay.subscription.product.delete('prod-ref-001')
@@ -115,7 +127,7 @@ export class SubscriptionProductResource {
 	 *
 	 * @see {@link https://docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu/abonelik-urunu | iyzico Abonelik Ürünü}
 	 */
-	async delete(productReferenceCode: string): Promise<ResponseBaseV2> {
-		return this.http.delete(`/v2/subscription/products/${productReferenceCode}`)
+	async delete(productReferenceCode: string, request: BaseRequest = {}): Promise<void> {
+		await this.http.delete(`/v2/subscription/products/${productReferenceCode}`, request)
 	}
 }

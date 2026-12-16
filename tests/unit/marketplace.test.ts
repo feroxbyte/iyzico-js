@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { randomId } from '../helpers.js'
-import { createMockClient, mockErrorResponse, mockSuccessResponse } from '../test-utils.js'
+import { createMockClient, mockErrorResponse, mockSuccessResponse, expectApiError } from '../test-utils.js'
 
 // ─── Mock Response Factories ─────────────────────────────────
 
@@ -79,34 +79,30 @@ describe('marketplace.subMerchant.create', () => {
 			subMerchantExternalId: `ext-${randomId()}`,
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.subMerchantKey).toBe('mock-sub-merchant-key-001')
-		}
+		expect(res.subMerchantKey).toBe('mock-sub-merchant-key-001')
 	})
 
-	it('should return error response on failure', async () => {
+	it('should throw IyzipayApiError on failure', async () => {
 		const { client } = createMockClient(
 			mockErrorResponse({
 				errorCode: '2000',
 				errorMessage: 'This service is only available for marketplace customers',
 			}),
 		)
-		const res = await client.marketplace.subMerchant.create({
-			subMerchantType: 'PERSONAL',
-			email: 'sub@merchant.com',
-			gsmNumber: '+905350000000',
-			address: 'Nidakule Göztepe, Merdivenköy Mah. Bora Sok. No:1',
-			contactName: 'John',
-			contactSurname: 'Doe',
-			identityNumber: '74300864791',
-			subMerchantExternalId: `ext-${randomId()}`,
-		})
+		const res = await expectApiError(
+			client.marketplace.subMerchant.create({
+				subMerchantType: 'PERSONAL',
+				email: 'sub@merchant.com',
+				gsmNumber: '+905350000000',
+				address: 'Nidakule Göztepe, Merdivenköy Mah. Bora Sok. No:1',
+				contactName: 'John',
+				contactSurname: 'Doe',
+				identityNumber: '74300864791',
+				subMerchantExternalId: `ext-${randomId()}`,
+			}),
+		)
 
-		expect(res.status).toBe('failure')
-		if (res.status === 'failure') {
-			expect(res.errorCode).toBe('2000')
-		}
+		expect(res.errorCode).toBe('2000')
 	})
 })
 
@@ -161,12 +157,9 @@ describe('marketplace.subMerchant.retrieve', () => {
 		const { client } = createMockClient(mockSubMerchantRetrieveResponse())
 		const res = await client.marketplace.subMerchant.retrieve({ subMerchantExternalId: 'ext-001' })
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.subMerchantKey).toBe('mock-sub-merchant-key-001')
-			expect(res.email).toBe('sub@merchant.com')
-			expect(res.subMerchantType).toBe('PERSONAL')
-		}
+		expect(res.subMerchantKey).toBe('mock-sub-merchant-key-001')
+		expect(res.email).toBe('sub@merchant.com')
+		expect(res.subMerchantType).toBe('PERSONAL')
 	})
 })
 
@@ -216,12 +209,9 @@ describe('marketplace.subMerchant.updatePayoutItem', () => {
 			subMerchantPrice: 0.27,
 		})
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.paymentTransactionId).toBe('PT-001')
-			expect(res.subMerchantKey).toBe('sub-key-001')
-			expect(res.subMerchantPayoutAmount).toBe(0.27)
-		}
+		expect(res.paymentTransactionId).toBe('PT-001')
+		expect(res.subMerchantKey).toBe('sub-key-001')
+		expect(res.subMerchantPayoutAmount).toBe(0.27)
 	})
 })
 
@@ -243,10 +233,7 @@ describe('marketplace.approval.approve', () => {
 		const { client } = createMockClient(mockApprovalResponse())
 		const res = await client.marketplace.approval.approve({ paymentTransactionId: 'PT-001' })
 
-		expect(res.status).toBe('success')
-		if (res.status === 'success') {
-			expect(res.paymentTransactionId).toBe('PT-001')
-		}
+		expect(res.paymentTransactionId).toBe('PT-001')
 	})
 })
 
